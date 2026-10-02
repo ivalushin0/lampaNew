@@ -1,0 +1,18 @@
+# Облачный посредник между Google Home и лампой.
+name = "lamp-cloud"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "LampHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LampHub"]
+
+# Секреты задаются командой `npx wrangler secret put ИМЯ` (см. README.md):
+#   LAMP_TOKEN            - токен лампы (тот же, что CLOUD_TOKEN в прошивке)
+#   LINK_PASSWORD         - пароль, который вы вводите при привязке в Google Home
+#   GOOGLE_CLIENT_ID      - Client ID, который вы указываете в Google Home Developer Console
+#   GOOGLE_CLIENT_SECRET  - Client secret оттуда же

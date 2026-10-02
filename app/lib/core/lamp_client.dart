@@ -298,6 +298,26 @@ class LampClient extends ChangeNotifier {
   Future<void> setNetworkMode(int mode) => _send(Cmd.networkMode(mode));
   Future<void> resetWifi() => _send(Cmd.resetWifi);
 
+  // ---------------------------------------------------------------- Google Home
+
+  /// Состояние облака на лампе; null - лампа не ответила (прошивка без поддержки облака).
+  Future<CloudState?> cloudStatus() async {
+    final r = await _transport?.request(Cmd.cloudGet, expect: 'CLOUD');
+    return r == null ? null : CloudState.parse(r);
+  }
+
+  /// Сохранить адрес облака и токен лампы. Возвращает текст ошибки или null.
+  Future<String?> setCloud(String url, String token) async {
+    final u = url.trim().replaceAll(RegExp(r'/+$'), '');
+    if (!u.startsWith('https://')) return 'Адрес должен начинаться с https://';
+    if (token.length < 8 || token.contains(' ')) return 'Токен - не короче 8 символов, без пробелов';
+    final r = await _transport?.request(Cmd.cloudSet(u, token), expect: 'CLOUD');
+    if (r == 'CLOUD_OK') return null;
+    return r == null ? 'Лампа не ответила. Нужна новая прошивка с поддержкой Google Home' : 'Лампа не приняла настройки';
+  }
+
+  Future<void> disableCloud() async => _transport?.request(Cmd.cloudOff, expect: 'CLOUD');
+
   // ---------------------------------------------------------------- пароль
 
   /// Задать или сменить пароль. Если [password] пустой - снять пароль.

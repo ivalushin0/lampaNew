@@ -58,4 +58,16 @@ void main() {
     expect(c3.status, LampStatus.ready);
     c3.dispose();
   });
+
+  test('Google Home: адрес облака и токен', () async {
+    final c = LampClient();
+    await c.connect('10.0.0.7', transport: DemoTransport());
+    expect((await c.cloudStatus())!.configured, isFalse);
+    expect(await c.setCloud('http://x', '12345678'), isNotNull);
+    expect(await c.setCloud('https://lamp-cloud.me.workers.dev/', 'abcdef0123456789'), isNull);
+    final s = (await c.cloudStatus())!;
+    expect(s.configured, isTrue);
+    expect(s.url, 'https://lamp-cloud.me.workers.dev');
+    c.dispose();
+  });
 }

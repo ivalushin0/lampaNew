@@ -726,6 +726,12 @@ void processInputBuffer(char *inputBuffer, char *outputBuffer, bool generateOutp
     else if (!strncmp_P(inputBuffer, PSTR("RESET"), 5)) { // сброс настроек WIFI по запросу от приложения
       wifiManager.resetSettings();
     }
+    #ifdef USE_CLOUD
+    else if (!strncmp_P(inputBuffer, PSTR("CLOUD_"), 6)) // настройка облака для Google Home из приложения, см. cloud.ino
+    {
+      cloudCommand(inputBuffer);
+    }
+    #endif
 //#ifdef USE_OLD_APP_FROM_KOTEYKA // (в версии 2.3... были кнопки, чтобы сохранить настройки эффектов из приложения в лампу)
 //и в новых тоже появились
     else if (!strncmp_P(inputBuffer, PSTR("SETS"), 4)) // передача настроек эффектов по запросу от приложения (если поддерживается приложением)

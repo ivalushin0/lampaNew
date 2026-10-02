@@ -47,6 +47,7 @@ jobs:
             firmware/gunner47_v2.87in1 2>&1 | tee out/build.log
           ls -la out
 
+
       - name: Страница прошивки
         run: |
           mkdir -p _site

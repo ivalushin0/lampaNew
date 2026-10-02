@@ -531,6 +531,9 @@ void setup()
     &(restoreSettings)); // не придумал ничего лучше, чем делать восстановление настроек по умолчанию в обработчике инициализации EepromManager
   LOG.printf_P(PSTR("Рабочий режим лампы: ESP_MODE = %d\n"), espMode);
   lampAuth.init(EEPROM_AUTH_ADDRESS);                        // ключ доступа к лампе (если пароль уже задан)
+  #ifdef USE_CLOUD
+  cloudInit();                                              // адрес облака для Google Home из EEPROM
+  #endif
 
 
   // WI-FI
@@ -688,6 +691,9 @@ void setup()
 void loop()
 {
   parseUDP();
+  #ifdef USE_CLOUD
+  cloudTick();                                              // команды Google Home из облака
+  #endif
 if (Painting == 0) {
 
   effectsTick();

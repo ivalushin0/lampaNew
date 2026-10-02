@@ -24,6 +24,7 @@ class DemoTransport implements LampTransport {
   int dawn = 3;
   bool timer = false;
   int timerEnd = 0;
+  String cloudUrl = '';
   String fav = 'FAV 0 60 0 0 ${List.filled(effectCatalog.length, '1').join(' ')}';
 
   /// Последние полученные команды (для тестов).
@@ -116,6 +117,17 @@ class DemoTransport implements LampTransport {
     }
     if (c.startsWith('FAV_GET')) return fav;
     if (c.startsWith('RND_')) return _curr();
+    if (c.startsWith('CLOUD_SET ')) {
+      final p = c.split(' ');
+      if (p.length < 3 || !p[1].startsWith('https://')) return 'CLOUD_BAD';
+      cloudUrl = p[1];
+      return 'CLOUD_OK';
+    }
+    if (c == 'CLOUD_OFF') {
+      cloudUrl = '';
+      return 'CLOUD_OK';
+    }
+    if (c == 'CLOUD_GET') return 'CLOUD ${cloudUrl.isEmpty ? 0 : 1} ${cloudUrl.isEmpty ? 0 : 200} $cloudUrl';
     return c;
   }
 

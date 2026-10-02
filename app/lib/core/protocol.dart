@@ -113,6 +113,20 @@ class CycleState {
   String command() => 'FAV_SET ${running ? 1 : 0} $interval $dispersion ${keepRunning ? 1 : 0} ${included.map((e) => e ? 1 : 0).join(' ')}';
 }
 
+/// Облако для Google Home: `CLOUD <настроено> <код ответа облака> <адрес>`
+class CloudState {
+  const CloudState(this.configured, this.lastCode, this.url);
+  final bool configured;
+  final int lastCode;
+  final String url;
+
+  static CloudState? parse(String reply) {
+    final p = reply.trim().split(RegExp(r'\s+'));
+    if (p.length < 3 || p[0] != 'CLOUD') return null;
+    return CloudState(p[1] == '1', int.tryParse(p[2]) ?? 0, p.length > 3 ? p[3] : '');
+  }
+}
+
 /// Построители команд
 class Cmd {
   static const get = 'GET';
@@ -135,6 +149,9 @@ class Cmd {
   static String networkMode(int mode) => 'TXT-esp_mode=$mode';
   static const resetWifi = 'TXT-reset=wifi';
   static const resetEffects = 'TXT-reset=effects';
+  static String cloudSet(String url, String token) => 'CLOUD_SET $url $token';
+  static const cloudOff = 'CLOUD_OFF';
+  static const cloudGet = 'CLOUD_GET';
   static const randomSettings = 'RND_1';
   static const defaultSettings = 'RND_0';
 }
