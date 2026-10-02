@@ -17,7 +17,7 @@ void buttonTick()
   touch.tick();
   uint8_t clickCount = touch.hasClicks() ? touch.getClicks() : 0U;
 
-  // сброс пароля: кнопка удерживается PASSWORD_RESET_HOLD_MS (30 секунд)
+  // сброс пароля: кнопка удерживается PASSWORD_RESET_HOLD_MS (10 секунд)
   static uint32_t pwdHoldStart = 0U;
   static uint8_t pwdHoldBrightness = 0U;
   static bool pwdResetDone = false;
