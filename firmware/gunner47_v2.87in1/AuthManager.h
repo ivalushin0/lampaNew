@@ -21,6 +21,7 @@
 #include <EEPROM.h>
 #include <bearssl/bearssl_hash.h>
 
+#define PASSWORD_RESET_HOLD_MS    (30000UL)                     // удержание кнопки для сброса пароля
 #define AUTH_MAGIC                (0xA5)
 #define AUTH_KEY_BYTES            (32U)
 #define AUTH_KEY_HEX              (AUTH_KEY_BYTES * 2U)
@@ -48,6 +49,15 @@ class AuthManager
     }
 
     bool isEnabled() { return enabled; }
+
+    // снять пароль без авторизации (вызывается при удержании кнопки лампы PASSWORD_RESET_HOLD_MS)
+    void reset()
+    {
+      enabled = false;
+      EEPROM.write(address, 0U);
+      EEPROM.commit();
+      clearSessions();
+    }
 
     // вызывается для каждого входящего UDP-пакета; ip - адрес отправителя
     Result handle(const char *in, char *reply, uint32_t ip)
@@ -107,10 +117,7 @@ class AuthManager
       if (startsWith(in, "PWD_CLEAR"))
       {
         if (enabled && !authorized(ip)) { strcpy(reply, "AUTH_REQUIRED"); return HANDLED; }
-        enabled = false;
-        EEPROM.write(address, 0U);
-        EEPROM.commit();
-        clearSessions();
+        reset();
         strcpy(reply, "PWD_OK");
         return HANDLED;
       }

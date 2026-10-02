@@ -17,6 +17,43 @@ void buttonTick()
   touch.tick();
   uint8_t clickCount = touch.hasClicks() ? touch.getClicks() : 0U;
 
+  // сброс пароля: кнопка удерживается PASSWORD_RESET_HOLD_MS (30 секунд)
+  static uint32_t pwdHoldStart = 0U;
+  static uint8_t pwdHoldBrightness = 0U;
+  static bool pwdResetDone = false;
+  if (touch.state())
+  {
+    if (pwdHoldStart == 0U)
+    {
+      pwdHoldStart = millis() | 1U;                         // 0 зарезервирован под "кнопка не нажата"
+      pwdHoldBrightness = modes[currentMode].Brightness;    // удержание кнопки меняет яркость, запоминаем исходную
+    }
+    else if (!pwdResetDone && millis() - pwdHoldStart >= PASSWORD_RESET_HOLD_MS)
+    {
+      pwdResetDone = true;
+      lampAuth.reset();
+      modes[currentMode].Brightness = pwdHoldBrightness;
+      for (uint8_t i = 0U; i < 3U; i++)                     // три вспышки - сигнал, что пароль сброшен
+      {
+        fill_solid(leds, NUM_LEDS, CRGB::White);
+        FastLED.setBrightness(modes[currentMode].Brightness);
+        FastLED.show();
+        delay(200);
+        FastLED.clear();
+        FastLED.show();
+        delay(200);
+      }
+      loadingFlag = true;
+      settChanged = true;
+      eepromTimeout = millis();
+    }
+  }
+  else
+  {
+    pwdHoldStart = 0U;
+    pwdResetDone = false;
+  }
+
 
   // однократное нажатие
   if (clickCount == 1U)

@@ -111,8 +111,14 @@ void effectsTick()
         case EFF_LUMENJER:            lumenjerRoutine();                  break;  // (82U) Люмeньep
         case EFF_PAINTBALL:           lightBallsRoutine();                break;  // (83U) Пeйнтбoл
         case EFF_RAINBOW_VER:         rainbowRoutine();                   break;  // (84U) Paдyгa
-        case EFF_CLOCK:               clockRoutine();                     break;  // (85U) Чacы
-        case EFF_TEXT:                text_running();                     break;  // (86U) Бeгyщaя cтpoкa
+        case EFF_SOFT_BREATH:       breathingRoutine();            break;  // (85U) Дыхание
+        case EFF_SOFT_CANDLE:       candleRoutine();               break;  // (86U) Свеча
+        case EFF_SOFT_SUNSET:       sunsetRoutine();               break;  // (87U) Закат
+        case EFF_SOFT_FIREWORKS:    softFireworksRoutine();        break;  // (88U) Мягкий салют
+        case EFF_SOFT_GALAXY:       galaxyRoutine();               break;  // (89U) Галактика
+        case EFF_SOFT_JELLY:        jellyfishRoutine();            break;  // (90U) Медузы
+        case EFF_CLOCK:               clockRoutine();                     break;  // (91U) Чacы
+        case EFF_TEXT:                text_running();                     break;  // (92U) Бeгyщaя cтpoкa
 
       }
       #ifdef WARNING_IF_NO_TIME_ON_EFFECTS_TOO

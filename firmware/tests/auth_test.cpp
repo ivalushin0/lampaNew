@@ -46,5 +46,7 @@ int main(){
   // снятие пароля
   nonce=cmd("AUTH_REQ",2).substr(11); cmd("AUTH "+sha(nonce+K2),2);
   CHECK(cmd("PWD_CLEAR",2)=="PWD_OK"); CHECK(cmd("AUTH_REQ",9)=="AUTH_OPEN");
+  CHECK(cmd("PWD_SET "+K,2)=="PWD_OK"); CHECK(cmd("AUTH_REQ",9).rfind("AUTH_NONCE",0)==0);
+  lampAuth.reset(); CHECK(cmd("AUTH_REQ",9)=="AUTH_OPEN"); lampAuth.init(100); CHECK(!lampAuth.isEnabled());   // сброс кнопкой переживает перезагрузку
   printf(fails?"%d FAILED\n":"all ok\n",fails); return fails;
 }

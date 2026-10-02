@@ -90,7 +90,7 @@
 #define EEPROM_AUTH_ADDRESS                  (EEPROM_FAVORITES_START_ADDRESS+MODE_AMOUNT+7)   // адрес в EEPROM памяти для записи ключа доступа (метка + 32 байта), см. AuthManager.h
 #define EEPROM_TOTAL_BYTES_USED              (EEPROM_AUTH_ADDRESS+33U)
 
-#define EEPROM_FIRST_RUN_MARK                (24U)          // число-метка, если ещё не записно в EEPROM_FIRST_RUN_ADDRESS, значит нужно проинициализировать EEPROM и записать все первоначальные настройки
+#define EEPROM_FIRST_RUN_MARK                (25U)          // число-метка, если ещё не записно в EEPROM_FIRST_RUN_ADDRESS, значит нужно проинициализировать EEPROM и записать все первоначальные настройки
 #define EEPROM_WRITE_DELAY                   (30000UL)      // отсрочка записи в EEPROM после последнего изменения хранимых настроек, позволяет уменьшить количество операций записи в EEPROM
 
 class EepromManager
@@ -114,6 +114,7 @@ class EepromManager
         restoreDefaultSettings(); // а почему бы нам не восстановить настройки по умолчанию в этом месте?
 
         EEPROM.write(EEPROM_FIRST_RUN_ADDRESS, EEPROM_FIRST_RUN_MARK);
+        EEPROM.write(EEPROM_AUTH_ADDRESS, 0U);                // пароль не задан (область могла остаться от старой раскладки EEPROM)
         //EEPROM.commit();
 
         for (uint8_t i = 0; i < MODE_AMOUNT; i++)

@@ -16,3 +16,7 @@ struct ModeType
 
 typedef void (*SendCurrentDelegate)(char *outputBuffer);
 typedef void (*ShowWarningDelegate)(CRGB color, uint32_t duration, uint16_t blinkHalfPeriod);
+
+// состояния мягких эффектов (effectsSoft.ino); типы здесь, чтобы автоматически созданные прототипы функций их видели
+struct SoftBurst { float x, y, r, life; uint8_t hue; bool active; };
+struct SoftJelly { float x, y, phase; uint8_t hueShift; };
