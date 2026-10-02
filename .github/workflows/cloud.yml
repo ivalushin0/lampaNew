@@ -1,4 +1,7 @@
-# Проверка облака для Google Home (без Cloudflare).
+# Облако для Google Home: проверка и развёртывание в Cloudflare.
+# Развёртывание запускается, когда в Settings -> Secrets and variables -> Actions заданы секреты
+# CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, LAMP_TOKEN, LINK_PASSWORD, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET.
+# Чтобы развернуть после добавления секретов: Actions -> «Облако» -> последний запуск -> Re-run all jobs.
 name: Облако
 
 on:
@@ -16,3 +19,49 @@ jobs:
           node-version: '22'
       - run: node test.mjs
         working-directory: cloud
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      LAMP_TOKEN: ${{ secrets.LAMP_TOKEN }}
+      LINK_PASSWORD: ${{ secrets.LINK_PASSWORD }}
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+    steps:
+      - name: Проверка секретов
+        id: check
+        run: |
+          missing=""
+          for n in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID LAMP_TOKEN LINK_PASSWORD GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do
+            [ -z "${!n}" ] && missing="$missing $n"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Облако не развёрнуто: не заданы секреты:$missing"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ready == 'true'
+      - name: Развернуть в Cloudflare
+        id: deploy
+        if: steps.check.outputs.ready == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: cloud
+          wranglerVersion: '4'
+          secrets: |
+            LAMP_TOKEN
+            LINK_PASSWORD
+            GOOGLE_CLIENT_ID
+            GOOGLE_CLIENT_SECRET
+      - name: Адрес облака
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          echo "::notice::Адрес облака: ${{ steps.deploy.outputs.deployment-url }}"
+          echo "### Облако развёрнуто: ${{ steps.deploy.outputs.deployment-url }}" >> "$GITHUB_STEP_SUMMARY"
