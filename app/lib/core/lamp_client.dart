@@ -1,0 +1,331 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'auth.dart';
+import 'effect_catalog.dart';
+import 'effect_info.dart';
+import 'protocol.dart';
+import 'transport.dart';
+import 'transport_demo.dart';
+import 'transport_factory.dart';
+
+enum LampStatus { disconnected, connecting, needPassword, ready, offline }
+
+/// Состояние подключения к лампе и все команды управления.
+class LampClient extends ChangeNotifier {
+  LampClient({LampTransport Function(String host)? transportFactory}) : _factory = transportFactory ?? createUdpTransport;
+
+  static const demoHost = 'demo';
+
+  final LampTransport Function(String host) _factory;
+  LampTransport? _transport;
+  Timer? _poll;
+  SharedPreferences? _prefs;
+
+  LampStatus status = LampStatus.disconnected;
+  String? host;
+  String? error;
+  LampState? state;
+  AlarmsState? alarms;
+  TimerState? timer;
+  CycleState? cycle;
+  bool passwordSet = false;
+  bool passwordSupported = true;
+  int _missed = 0;
+
+  bool get isDemo => host == demoHost;
+  EffectInfo get effect => effectCatalog[(state?.effect ?? 0).clamp(0, effectCatalog.length - 1)];
+
+  Future<SharedPreferences> get _p async => _prefs ??= await SharedPreferences.getInstance();
+
+  Future<String?> lastHost() async => (await _p).getString('host');
+
+  // ---------------------------------------------------------------- подключение
+
+  Future<void> connect(String newHost, {LampTransport? transport}) async {
+    disconnect();
+    host = newHost;
+    status = LampStatus.connecting;
+    error = null;
+    notifyListeners();
+    try {
+      _transport = transport ?? (newHost == demoHost ? DemoTransport() : _factory(newHost));
+    } catch (e) {
+      status = LampStatus.offline;
+      error = 'Не удалось открыть соединение: $e';
+      notifyListeners();
+      return;
+    }
+    (await _p).setString('host', newHost);
+    await _authenticate();
+  }
+
+  Future<void> _authenticate() async {
+    final t = _transport;
+    if (t == null) return;
+    final reply = await t.request('AUTH_REQ', expect: 'AUTH');
+    if (reply == null) {
+      // прошивка без поддержки пароля не отвечает на AUTH_REQ - проверяем обычным запросом состояния
+      if (await t.request(Cmd.get, expect: 'CURR') != null) {
+        passwordSupported = false;
+        passwordSet = false;
+        await _onReady();
+        return;
+      }
+      status = LampStatus.offline;
+      error = 'Лампа не отвечает. Проверьте, что телефон и лампа в одной сети Wi-Fi.';
+      notifyListeners();
+      return;
+    }
+    passwordSupported = true;
+    if (reply.startsWith('AUTH_LOCKED')) {
+      status = LampStatus.needPassword;
+      error = 'Слишком много попыток. Подождите ${reply.split(' ').last} с.';
+      notifyListeners();
+      return;
+    }
+    if (reply.startsWith('AUTH_NONCE')) {
+      passwordSet = true;
+      final key = (await _p).getString('key:$host');
+      if (key == null || !await _answer(reply.substring(11), key)) {
+        status = LampStatus.needPassword;
+        notifyListeners();
+        return;
+      }
+    } else {
+      passwordSet = false; // AUTH_OPEN или прошивка без поддержки пароля
+    }
+    await _onReady();
+  }
+
+  Future<bool> _answer(String nonce, String key) async {
+    final r = await _transport?.request('AUTH ${authResponse(nonce, key)}', expect: 'AUTH');
+    if (r != null && r.startsWith('AUTH_LOCKED')) error = 'Слишком много попыток. Подождите ${r.split(' ').last} с.';
+    return r == 'AUTH_OK';
+  }
+
+  /// Ввод пароля на экране блокировки.
+  Future<bool> unlock(String password) async {
+    final t = _transport;
+    if (t == null) return false;
+    error = null;
+    final reply = await t.request('AUTH_REQ', expect: 'AUTH');
+    if (reply == null || !reply.startsWith('AUTH_NONCE')) {
+      if (reply == 'AUTH_OPEN') {
+        await _onReady();
+        return true;
+      }
+      error = reply?.startsWith('AUTH_LOCKED') == true ? 'Слишком много попыток. Подождите ${reply!.split(' ').last} с.' : 'Лампа не отвечает';
+      notifyListeners();
+      return false;
+    }
+    final key = deriveKey(password);
+    if (!await _answer(reply.substring(11), key)) {
+      error ??= 'Неверный пароль';
+      notifyListeners();
+      return false;
+    }
+    (await _p).setString('key:$host', key);
+    await _onReady();
+    return true;
+  }
+
+  Future<void> _onReady() async {
+    status = LampStatus.ready;
+    error = null;
+    _missed = 0;
+    notifyListeners();
+    await refresh();
+    if ((await _p).getBool('syncTime') ?? true) await _send(Cmd.setTime(DateTime.now()));
+    _poll = Timer.periodic(const Duration(seconds: 2), (_) => _heartbeat());
+  }
+
+  Future<void> _heartbeat() async {
+    final s = await _send(Cmd.get, expect: 'CURR');
+    if (s == null) {
+      if (++_missed >= 3 && status == LampStatus.ready) {
+        status = LampStatus.offline;
+        error = 'Связь с лампой потеряна';
+        notifyListeners();
+      }
+    } else if (status == LampStatus.offline) {
+      status = LampStatus.ready;
+      error = null;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refresh() async {
+    await _send(Cmd.get, expect: 'CURR');
+    await _send(Cmd.alarmsGet, expect: 'ALMS');
+    await _send(Cmd.timerGet, expect: 'TMR');
+    await _send(Cmd.cycleGet, expect: 'FAV');
+  }
+
+  void disconnect() {
+    _poll?.cancel();
+    _poll = null;
+    _transport?.close();
+    _transport = null;
+    status = LampStatus.disconnected;
+    state = null;
+    alarms = null;
+    timer = null;
+    cycle = null;
+  }
+
+  Future<void> forget() async {
+    final p = await _p;
+    if (host != null) p.remove('key:$host');
+    p.remove('host');
+    disconnect();
+    host = null;
+    notifyListeners();
+  }
+
+  /// Отправка команды; ответ разбирается и обновляет состояние. Если сессия истекла - повторный вход.
+  Future<String?> _send(String command, {String? expect}) async {
+    final t = _transport;
+    if (t == null) return null;
+    var reply = await t.request(command);
+    if (reply == 'AUTH_REQUIRED') {
+      final key = (await _p).getString('key:$host');
+      final n = await t.request('AUTH_REQ', expect: 'AUTH');
+      if (key != null && n != null && n.startsWith('AUTH_NONCE') && await _answer(n.substring(11), key)) {
+        reply = await t.request(command);
+      } else {
+        _poll?.cancel();
+        status = LampStatus.needPassword;
+        notifyListeners();
+        return null;
+      }
+    }
+    if (reply == null) return null;
+    _apply(reply);
+    if (expect != null && !reply.startsWith(expect)) return null;
+    return reply;
+  }
+
+  void _apply(String reply) {
+    var changed = true;
+    if (reply.startsWith('CURR')) {
+      final s = LampState.parse(reply);
+      if (s != null) {
+        _missed = 0;
+        if (_pending.isEmpty) state = s;
+      }
+    } else if (reply.startsWith('ALMS')) {
+      alarms = AlarmsState.parse(reply) ?? alarms;
+    } else if (reply.startsWith('TMR')) {
+      timer = TimerState.parse(reply) ?? timer;
+    } else if (reply.startsWith('FAV')) {
+      cycle = CycleState.parse(reply) ?? cycle;
+    } else {
+      changed = false;
+    }
+    if (changed) notifyListeners();
+  }
+
+  // ---------------------------------------------------------------- управление
+
+  final Map<String, Timer> _debounce = {};
+  final Set<String> _pending = {};
+
+  /// Ползунки шлют значения не чаще раза в 120 мс; последнее значение отправляется всегда.
+  void _throttled(String key, String command) {
+    _pending.add(key);
+    _debounce[key]?.cancel();
+    _debounce[key] = Timer(const Duration(milliseconds: 120), () async {
+      _debounce.remove(key);
+      await _send(command);
+      _pending.remove(key);
+    });
+  }
+
+  Future<void> setPower(bool on) async {
+    state = state?.copyWith(on: on);
+    notifyListeners();
+    await _send(on ? Cmd.powerOn : Cmd.powerOff);
+  }
+
+  Future<void> selectEffect(int id) async {
+    state = state?.copyWith(effect: id);
+    notifyListeners();
+    await _send(Cmd.effect(id));
+    if (state?.on == false) await setPower(true);
+  }
+
+  void setBrightness(int v) {
+    state = state?.copyWith(brightness: v);
+    notifyListeners();
+    _throttled('bri', Cmd.brightness(v));
+  }
+
+  void setSpeed(int v) {
+    state = state?.copyWith(speed: v);
+    notifyListeners();
+    _throttled('spd', Cmd.speed(v));
+  }
+
+  void setScale(int v) {
+    state = state?.copyWith(scale: v);
+    notifyListeners();
+    _throttled('sca', Cmd.scale(v));
+  }
+
+  Future<void> randomSettings() => _send(Cmd.randomSettings);
+  Future<void> defaultSettings() => _send(Cmd.defaultSettings);
+
+  Future<void> setAlarm(int day, {bool? enabled, int? minutes}) async {
+    if (minutes != null) await _send(Cmd.alarmTime(day, minutes));
+    if (enabled != null) await _send(Cmd.alarmOn(day, enabled));
+  }
+
+  Future<void> setDawn(int index) => _send(Cmd.dawn(index));
+
+  Future<void> setTimer(Duration? d) async {
+    await _send(Cmd.timerSet(d != null, d?.inSeconds ?? 0));
+  }
+
+  Future<void> setCycle(CycleState c) async {
+    cycle = c;
+    notifyListeners();
+    await _send(c.command());
+  }
+
+  Future<void> setNetworkMode(int mode) => _send(Cmd.networkMode(mode));
+  Future<void> resetWifi() => _send(Cmd.resetWifi);
+
+  // ---------------------------------------------------------------- пароль
+
+  /// Задать или сменить пароль. Если [password] пустой - снять пароль.
+  Future<String?> changePassword(String password) async {
+    final t = _transport;
+    if (t == null) return 'Нет связи с лампой';
+    if (password.isEmpty) {
+      final r = await t.request('PWD_CLEAR', expect: 'PWD');
+      if (r != 'PWD_OK') return r == null ? 'Лампа не ответила' : 'Лампа отказала: $r';
+      (await _p).remove('key:$host');
+      passwordSet = false;
+      notifyListeners();
+      return null;
+    }
+    final key = deriveKey(password);
+    final r = await t.request('PWD_SET $key', expect: 'PWD');
+    if (r != 'PWD_OK') {
+      return r == null ? 'Лампа не ответила. Возможно, прошивка не поддерживает пароль' : 'Лампа отказала: $r';
+    }
+    (await _p).setString('key:$host', key);
+    passwordSet = true;
+    notifyListeners();
+    return null;
+  }
+
+  @override
+  void dispose() {
+    disconnect();
+    super.dispose();
+  }
+}

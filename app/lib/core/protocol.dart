@@ -1,0 +1,140 @@
+/// Команды лампы (текст по UDP, порт 8888). См. firmware/gunner47_v2.87in1/parsing.ino.
+const int lampPort = 8888;
+
+class LampState {
+  const LampState({
+    required this.effect,
+    required this.brightness,
+    required this.speed,
+    required this.scale,
+    required this.on,
+    required this.espMode,
+    required this.timerRunning,
+    required this.buttonEnabled,
+    required this.time,
+  });
+
+  final int effect;
+  final int brightness;
+  final int speed;
+  final int scale;
+  final bool on;
+  final int espMode; // 0 - точка доступа, 1 - клиент Wi-Fi
+  final bool timerRunning;
+  final bool buttonEnabled;
+  final String time;
+
+  LampState copyWith({int? effect, int? brightness, int? speed, int? scale, bool? on, bool? timerRunning}) => LampState(
+    effect: effect ?? this.effect,
+    brightness: brightness ?? this.brightness,
+    speed: speed ?? this.speed,
+    scale: scale ?? this.scale,
+    on: on ?? this.on,
+    espMode: espMode,
+    timerRunning: timerRunning ?? this.timerRunning,
+    buttonEnabled: buttonEnabled,
+    time: time,
+  );
+
+  /// `CURR <эффект> <яркость> <скорость> <масштаб> <вкл> <espMode> <ntp> <таймер> <кнопка> <время>`
+  static LampState? parse(String reply) {
+    final p = reply.trim().split(RegExp(r'\s+'));
+    if (p.length < 10 || p[0] != 'CURR') return null;
+    final n = [for (var i = 1; i <= 9; i++) int.tryParse(p[i])];
+    if (n.contains(null)) return null;
+    return LampState(
+      effect: n[0]!,
+      brightness: n[1]!,
+      speed: n[2]!,
+      scale: n[3]!,
+      on: n[4]! != 0,
+      espMode: n[5]!,
+      timerRunning: n[7]! != 0,
+      buttonEnabled: n[8]! != 0,
+      time: p.length > 10 ? p[10] : '',
+    );
+  }
+}
+
+/// Будильники: 7 дней (пн-вс), время в минутах от начала суток, длительность рассвета.
+class AlarmsState {
+  const AlarmsState(this.enabled, this.minutes, this.dawnIndex);
+  final List<bool> enabled;
+  final List<int> minutes;
+  final int dawnIndex; // 1..9, индекс в [5, 10, 15, 20, 25, 30, 40, 50, 60] минут
+
+  static const dawnMinutes = [5, 10, 15, 20, 25, 30, 40, 50, 60];
+
+  int get dawnDuration => dawnMinutes[(dawnIndex - 1).clamp(0, dawnMinutes.length - 1)];
+
+  /// `ALMS <7 флагов> <7 времён> <рассвет>`
+  static AlarmsState? parse(String reply) {
+    final p = reply.trim().split(RegExp(r'\s+'));
+    if (p.length < 16 || p[0] != 'ALMS') return null;
+    final n = [for (var i = 1; i < 16; i++) int.tryParse(p[i])];
+    if (n.contains(null)) return null;
+    return AlarmsState([for (var i = 0; i < 7; i++) n[i] != 0], [for (var i = 7; i < 14; i++) n[i]!], n[14]!);
+  }
+}
+
+/// Таймер сна: "TMR <идёт> <вариант> <осталось секунд>"
+class TimerState {
+  const TimerState(this.running, this.option, this.secondsLeft);
+  final bool running;
+  final int option;
+  final int secondsLeft;
+
+  static TimerState? parse(String reply) {
+    final p = reply.trim().split(RegExp(r'\s+'));
+    if (p.length < 4 || p[0] != 'TMR') return null;
+    final n = [for (var i = 1; i <= 3; i++) int.tryParse(p[i])];
+    if (n.contains(null)) return null;
+    return TimerState(n[0]! != 0, n[1]!, n[2]!);
+  }
+}
+
+/// Режим "Цикл": "FAV <вкл> <интервал> <разброс> <сохранять> <флаги по числу эффектов>"
+class CycleState {
+  const CycleState(this.running, this.interval, this.dispersion, this.keepRunning, this.included);
+  final bool running;
+  final int interval;
+  final int dispersion;
+  final bool keepRunning;
+  final List<bool> included;
+
+  static CycleState? parse(String reply) {
+    final p = reply.trim().split(RegExp(r'\s+'));
+    if (p.length < 6 || p[0] != 'FAV') return null;
+    final head = [for (var i = 1; i <= 4; i++) int.tryParse(p[i])];
+    if (head.contains(null)) return null;
+    return CycleState(head[0]! != 0, head[1]!, head[2]!, head[3]! != 0, [for (var i = 5; i < p.length; i++) p[i] == '1']);
+  }
+
+  String command() => 'FAV_SET ${running ? 1 : 0} $interval $dispersion ${keepRunning ? 1 : 0} ${included.map((e) => e ? 1 : 0).join(' ')}';
+}
+
+/// Построители команд
+class Cmd {
+  static const get = 'GET';
+  static const powerOn = 'P_ON';
+  static const powerOff = 'P_OFF';
+  static String effect(int id) => 'EFF$id';
+  static String brightness(int v) => 'BRI$v';
+  static String speed(int v) => 'SPD$v';
+  static String scale(int v) => 'SCA$v';
+  static const alarmsGet = 'ALM_GET';
+  static String alarmTime(int day, int minutes) => 'ALM_SET${day + 1} $minutes'; // day: 0..6
+  static String alarmOn(int day, bool on) => 'ALM_SET${day + 1} ${on ? 'ON' : 'OFF'}';
+  static String dawn(int index) => 'DAWN$index';
+  static const timerGet = 'TMR_GET';
+  static String timerSet(bool running, int seconds) => 'TMR_SET ${running ? 1 : 0} 0 $seconds';
+  static const cycleGet = 'FAV_GET';
+
+  /// Ручная установка времени: день недели 1 (пн) .. 7 (вс). Работает, если в прошивке включён USE_MANUAL_TIME_SETTING.
+  static String setTime(DateTime t) => 'TXT-time=${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')} ${t.weekday}';
+  static String networkMode(int mode) => 'TXT-esp_mode=$mode';
+  static const resetWifi = 'TXT-reset=wifi';
+  static const resetEffects = 'TXT-reset=effects';
+  static const randomSettings = 'RND_1';
+  static const defaultSettings = 'RND_0';
+}
