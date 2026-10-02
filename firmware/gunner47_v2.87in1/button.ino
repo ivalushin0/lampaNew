@@ -17,22 +17,19 @@ void buttonTick()
   touch.tick();
   uint8_t clickCount = touch.hasClicks() ? touch.getClicks() : 0U;
 
-  // сброс пароля: кнопка удерживается PASSWORD_RESET_HOLD_MS (10 секунд)
+  // сброс пароля: 3 нажатия подряд и затем удержание кнопки PASSWORD_RESET_HOLD_MS (5 секунд)
   static uint32_t pwdHoldStart = 0U;
-  static uint8_t pwdHoldBrightness = 0U;
   static bool pwdResetDone = false;
-  if (touch.state())
+  if (touch.isHold() && touch.getHoldClicks() == 3U)
   {
     if (pwdHoldStart == 0U)
     {
-      pwdHoldStart = millis() | 1U;                         // 0 зарезервирован под "кнопка не нажата"
-      pwdHoldBrightness = modes[currentMode].Brightness;    // удержание кнопки меняет яркость, запоминаем исходную
+      pwdHoldStart = millis() | 1U;                         // 0 зарезервирован под "жест не выполняется"
     }
     else if (!pwdResetDone && millis() - pwdHoldStart >= PASSWORD_RESET_HOLD_MS)
     {
       pwdResetDone = true;
       lampAuth.reset();
-      modes[currentMode].Brightness = pwdHoldBrightness;
       for (uint8_t i = 0U; i < 3U; i++)                     // три вспышки - сигнал, что пароль сброшен
       {
         fill_solid(leds, NUM_LEDS, CRGB::White);
@@ -44,8 +41,6 @@ void buttonTick()
         delay(200);
       }
       loadingFlag = true;
-      settChanged = true;
-      eepromTimeout = millis();
     }
   }
   else

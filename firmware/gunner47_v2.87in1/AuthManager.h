@@ -21,7 +21,7 @@
 #include <EEPROM.h>
 #include <bearssl/bearssl_hash.h>
 
-#define PASSWORD_RESET_HOLD_MS    (10000UL)                     // удержание кнопки для сброса пароля
+#define PASSWORD_RESET_HOLD_MS    (5000UL)                      // удержание кнопки (после 3 нажатий) для сброса пароля
 #define AUTH_MAGIC                (0xA5)
 #define AUTH_KEY_BYTES            (32U)
 #define AUTH_KEY_HEX              (AUTH_KEY_BYTES * 2U)
@@ -50,7 +50,7 @@ class AuthManager
 
     bool isEnabled() { return enabled; }
 
-    // снять пароль без авторизации (вызывается при удержании кнопки лампы PASSWORD_RESET_HOLD_MS)
+    // снять пароль без авторизации (вызывается жестом кнопки: 3 нажатия и удержание PASSWORD_RESET_HOLD_MS)
     void reset()
     {
       enabled = false;
