@@ -16,7 +16,7 @@ class DemoTransport implements LampTransport {
 
   int effect = 87;
   bool on = true;
-  final brightness = List<int>.filled(effectCatalog.length, 40);
+  final brightness = List<int>.filled(effectCatalog.length, 120);
   final speed = List<int>.generate(effectCatalog.length, (i) => (effectCatalog[i].speedMin + effectCatalog[i].speedMax) ~/ 2);
   final scale = List<int>.filled(effectCatalog.length, 50);
   final alarmOn = List<bool>.filled(7, false);

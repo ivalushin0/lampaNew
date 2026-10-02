@@ -102,7 +102,7 @@ class _LampPainter extends CustomPainter {
     final d = size.shortestSide;
     final center = size.center(Offset.zero);
     final radius = d / 2 * (glow ? 0.86 : 0.98);
-    final vis = on ? 0.35 + 0.65 * brightness.clamp(0.0, 1.0) : 0.0;
+    final vis = on ? 0.55 + 0.45 * brightness.clamp(0.0, 1.0) : 0.0;
 
     if (glow && on) {
       final avg = renderer.average;
