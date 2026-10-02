@@ -1,0 +1,80 @@
+# Сборка прошивки лампы и страницы прошивки по USB.
+# Готовый firmware.bin - во вкладке Actions -> запуск -> Artifacts -> lamp-firmware.
+# Страница прошивки публикуется на GitHub Pages из ветки main (Settings -> Pages -> Source: GitHub Actions).
+name: Прошивка
+
+on:
+  push:
+    paths: ['firmware/**', 'site/**', '.github/workflows/firmware.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Тесты на компьютере (пароль и новые эффекты)
+        run: |
+          sudo apt-get install -y libssl-dev >/dev/null
+          cd firmware/tests
+          g++ -std=c++11 -Wall -Wno-deprecated-declarations -Istubs auth_test.cpp -o auth_test -lcrypto
+          ./auth_test
+          ./run_effects_test.sh
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Ядро ESP8266 2.7.4
+        run: |
+          arduino-cli config init
+          arduino-cli config add board_manager.additional_urls https://arduino.esp8266.com/stable/package_esp8266com_index.json
+          arduino-cli core update-index
+          arduino-cli core install esp8266:esp8266@2.7.4
+
+      - name: Сборка
+        run: |
+          mkdir -p out
+          arduino-cli compile \
+            --fqbn esp8266:esp8266:nodemcuv2:eesz=4M2M,xtal=160 \
+            --libraries firmware/libraries \
+            --warnings default \
+            --output-dir out \
+            firmware/gunner47_v2.87in1 2>&1 | tee out/build.log
+          ls -la out
+
+      - name: Страница прошивки
+        run: |
+          mkdir -p _site
+          cp -r site/* _site/
+          cp out/gunner47_v2.87in1.ino.bin _site/firmware.bin
+          VERSION="2.87in1-lampanew-${GITHUB_RUN_NUMBER}"
+          sed -i "s/__VERSION__/${VERSION}/g" _site/manifest.json _site/index.html
+          sed -i "s/__BUILT__/$(date -u +%Y-%m-%d)/g" _site/index.html
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lamp-firmware
+          path: |
+            out/gunner47_v2.87in1.ino.bin
+            out/build.log
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

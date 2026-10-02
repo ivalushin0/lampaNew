@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Прошивка лампы</title>
+<meta name="description" content="Прошивка Wi-Fi лампы по USB прямо из браузера">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  /* Тёмная «ночная» страница в тон приложению: круглая светящаяся лампа слева, шаги справа, на телефоне - в одну колонку */
+  :root {
+    --bg: #15110f;
+    --surface: #221b18;
+    --surface-2: #2d2420;
+    --fg: #f6ece6;
+    --muted: #c4b3aa;
+    --accent: #ff9a5c;
+    --accent-ink: #2b1306;
+    --warn: #ffcf70;
+    --line: #3a2f2a;
+    --display: "Manrope", "Segoe UI", Roboto, sans-serif;
+    --body: "Manrope", "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.6 var(--body);
+    padding-inline: 16px;
+    padding-block: max(24px, env(safe-area-inset-top)) max(40px, env(safe-area-inset-bottom));
+  }
+  a { color: var(--accent); }
+  .wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 40px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; }
+  header h1 { font: 800 clamp(2rem, 5vw, 3.2rem)/1.05 var(--display); letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+  .ver { font: 600 0.85rem/1 var(--mono); color: var(--muted); background: var(--surface); border: 1px solid var(--line); padding: 8px 12px; border-radius: 999px; }
+
+  .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 40px; align-items: center; }
+  .lamp-box { display: grid; place-items: center; gap: 28px; }
+  .lamp {
+    width: min(320px, 70vw); aspect-ratio: 1; max-width: 100%; border-radius: 50%;
+    background:
+      radial-gradient(circle at 35% 30%, rgba(255,255,255,.22), transparent 38%),
+      radial-gradient(circle at 50% 70%, #ff5a3c 0%, transparent 55%),
+      radial-gradient(circle at 60% 35%, #ffb25c 0%, transparent 50%),
+      radial-gradient(circle at 30% 60%, #b8327a 0%, transparent 55%),
+      #2a0f1e;
+    box-shadow: 0 0 90px 10px rgba(255, 120, 70, .35), inset 0 -30px 60px rgba(0,0,0,.45);
+    animation: glow 9s ease-in-out infinite;
+  }
+  @keyframes glow {
+    0%, 100% { filter: hue-rotate(0deg) brightness(1); }
+    50% { filter: hue-rotate(-25deg) brightness(1.12); }
+  }
+  @media (prefers-reduced-motion: reduce) { .lamp { animation: none; } }
+
+  esp-web-install-button button[slot="activate"] {
+    font: 800 1.15rem/1 var(--display);
+    background: var(--accent); color: var(--accent-ink);
+    border: 0; border-radius: 999px; padding: 20px 36px; cursor: pointer;
+    box-shadow: 0 8px 30px rgba(255, 154, 92, .35);
+    transition: transform .2s cubic-bezier(.34,1.56,.64,1), border-radius .2s;
+  }
+  esp-web-install-button button[slot="activate"]:hover { transform: scale(1.04); border-radius: 22px; }
+  esp-web-install-button button[slot="activate"]:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+  .note { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px 18px; color: var(--muted); font-size: .95rem; max-width: 34ch; text-align: center; }
+
+  .lead { font-size: 1.15rem; color: var(--muted); margin: 0; max-width: 60ch; }
+  ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; counter-reset: s; }
+  ol.steps li { counter-increment: s; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start; background: var(--surface); border-radius: 22px; padding: 16px 18px; }
+  ol.steps li::before {
+    content: counter(s); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px;
+    background: var(--surface-2); color: var(--accent); font: 800 1.2rem/1 var(--display);
+  }
+  ol.steps b { display: block; font-weight: 700; color: var(--fg); }
+  ol.steps span { color: var(--muted); }
+  code { font: .9em var(--mono); background: var(--surface-2); padding: 2px 7px; border-radius: 8px; color: var(--fg); }
+
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  section.card { background: var(--surface); border-radius: 28px; padding: 22px 24px; min-width: 0; }
+  section.card h2 { font: 800 1.35rem/1.2 var(--display); margin: 0 0 10px; text-wrap: balance; }
+  section.card ul { margin: 0; padding-left: 1.1em; color: var(--muted); display: grid; gap: 6px; }
+  section.card.warn { background: #2e2414; border: 1px solid #4d3b18; }
+  section.card.warn h2 { color: var(--warn); }
+  footer { color: var(--muted); font-size: .85rem; text-align: center; }
+
+  @media (max-width: 760px) {
+    .hero, .grid2 { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Прошивка лампы</h1>
+    <span class="ver">версия __VERSION__ · __BUILT__</span>
+  </header>
+
+  <div class="hero">
+    <div class="lamp-box">
+      <div class="lamp" role="img" aria-label="Светящаяся круглая лампа"></div>
+      <esp-web-install-button manifest="manifest.json">
+        <button slot="activate">Прошить по USB</button>
+        <span slot="unsupported" class="note">Этот браузер не умеет работать с USB-портом. Откройте страницу в Chrome, Edge или Opera на компьютере.</span>
+        <span slot="not-allowed" class="note">Прошивка работает только по защищённому адресу (https).</span>
+      </esp-web-install-button>
+    </div>
+
+    <div style="display:grid; gap:20px; min-width:0">
+      <p class="lead">Подключите плату лампы к компьютеру кабелем и нажмите кнопку. Ничего скачивать и устанавливать не нужно, кроме драйвера USB, если Windows не видит плату.</p>
+      <ol class="steps">
+        <li><div><b>Подключите плату</b><span>NodeMCU или Wemos D1 mini, кабелем с передачей данных (не только зарядным).</span></div></li>
+        <li><div><b>Нажмите «Прошить по USB»</b><span>Выберите порт: обычно он называется <code>CH340</code> или <code>CP210x</code>.</span></div></li>
+        <li><div><b>Сохранить Wi-Fi или стереть всё</b><span>Без стирания лампа запомнит сеть Wi-Fi. Со стиранием сбросятся сеть, пароль лампы и будильники.</span></div></li>
+        <li><div><b>Дождитесь окончания</b><span>Около минуты. Не отключайте кабель, пока не появится «Installation complete».</span></div></li>
+        <li><div><b>Настройте сеть, если нужно</b><span>Если лампа не знает ваш Wi-Fi, она создаст сеть <code>LedLamp 1</code> (пароль <code>31415926</code>). Подключитесь к ней и откройте <code>192.168.4.1</code>.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Что нового в этой прошивке</h2>
+      <ul>
+        <li>Пароль на управление: задаётся в приложении, первое подключение без пароля.</li>
+        <li>Шесть мягких эффектов для круглого плафона: Дыхание, Свеча, Закат, Мягкий салют, Галактика, Медузы.</li>
+        <li>Сброс забытого пароля кнопкой: 3 нажатия и удержание 5 секунд.</li>
+      </ul>
+    </section>
+    <section class="card warn">
+      <h2>Перед прошивкой</h2>
+      <ul>
+        <li>Настройки эффектов (яркость, скорость, масштаб) после обновления вернутся к заводским: в прошивке появились новые эффекты.</li>
+        <li>Матрица 16×16, лента на пине D4, кнопка на D2, как в исходной прошивке gunner47. Другая схема требует своей сборки.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>Компьютер не видит плату</h2>
+      <ul>
+        <li>Плата на чипе CH340: <a href="https://www.wch-ic.com/downloads/CH341SER_EXE.html" target="_blank" rel="noopener">драйвер WCH</a>.</li>
+        <li>Плата на чипе CP2102: <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers" target="_blank" rel="noopener">драйвер Silicon Labs</a>.</li>
+        <li>Попробуйте другой кабель: многие кабели только заряжают.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>Где работает</h2>
+      <ul>
+        <li>Chrome, Edge или Opera на Windows, macOS или Linux.</li>
+        <li>Не работает в Safari, Firefox и в браузерах на телефоне.</li>
+      </ul>
+    </section>
+  </div>
+
+  <footer>Прошивка на основе gunner47 / SottNick GyverLamp. Страница прошивки использует ESP Web Tools.</footer>
+</div>
+</body>
+</html>
