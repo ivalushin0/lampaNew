@@ -11,6 +11,12 @@ on:
 permissions:
   contents: write
 
+# одна сборка на ветку: новая отменяет предыдущую. Иначе после двух слияний подряд старая сборка
+# заканчивала позже и становилась «последним» релизом вместо новой (так было с app-v33 и app-v34)
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
