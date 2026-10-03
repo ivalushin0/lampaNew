@@ -86,11 +86,29 @@ class RecordedPlayer implements FrameSource {
     return r.clamp(0.3, 3.0);
   }
 
-  /// Сдвиг оттенка, если масштаб у эффекта задаёт цвет (CHSV(scale * 2.55, ...) в прошивке).
+  /// Сдвиг оттенка в единицах FastLED (0-255), если масштаб у эффекта задаёт цвет (CHSV(scale * 2.55, ...) в прошивке).
   double get _hueShift {
     final s = scale;
     if (!scaleIsColor || s == null) return 0;
-    return (s - _def[2]) * 2.55 / 256 * 360;
+    return (s - _def[2]) * 2.55;
+  }
+
+  // Радуга FastLED (hsv2rgb_rainbow) отводит красному, оранжевому и жёлтому больше места, чем обычный круг HSV:
+  // опорные точки - оттенок FastLED и соответствующий ему обычный оттенок в градусах.
+  static const _flHue = <double>[0, 32, 64, 96, 128, 160, 192, 224, 256];
+  static const _stdHue = <double>[0, 30, 60, 120, 150, 240, 270, 330, 360];
+
+  static double _map(double v, List<double> from, List<double> to) {
+    for (var i = 1; i < from.length; i++) {
+      if (v <= from[i]) return to[i - 1] + (v - from[i - 1]) / (from[i] - from[i - 1]) * (to[i] - to[i - 1]);
+    }
+    return to.last;
+  }
+
+  /// Повернуть обычный оттенок [hue] (градусы) на [shift] единиц FastLED - как сделала бы прошивка с другим масштабом.
+  static double shiftHue(double hue, double shift) {
+    final fl = (_map(hue % 360, _stdHue, _flHue) + shift) % 256;
+    return _map(fl, _flHue, _stdHue) % 360;
   }
 
   void step(double dt) {
@@ -112,7 +130,7 @@ class RecordedPlayer implements FrameSource {
     }
     return _shifted.putIfAbsent(i, () {
       final hsv = HSVColor.fromColor(c);
-      return hsv.withHue((hsv.hue + shift) % 360).toColor();
+      return hsv.withHue(shiftHue(hsv.hue, shift)).toColor();
     });
   }
 
