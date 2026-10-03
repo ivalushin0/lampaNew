@@ -68,7 +68,7 @@ class UdpTransport implements LampTransport {
     for (var attempt = 0; attempt < 2; attempt++) {
       final completer = Completer<String?>();
       final sub = _incoming.stream.listen((text) {
-        if (!completer.isCompleted && (expect == null || text.startsWith(expect))) completer.complete(text);
+        if (!completer.isCompleted && (expect == null || text.startsWith(expect) || text == 'AUTH_REQUIRED')) completer.complete(text);
       });
       socket.send(data, _host, lampPort);
       final reply = await completer.future.timeout(timeout, onTimeout: () => null);

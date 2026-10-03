@@ -33,6 +33,9 @@ class LampClient extends ChangeNotifier {
   CycleState? cycle;
   bool passwordSet = false;
   bool passwordSupported = true;
+
+  /// Версия прошивки лампы (команда VER); null - старая прошивка без этой команды.
+  String? firmwareVersion;
   int _missed = 0;
 
   bool get isDemo => host == demoHost;
@@ -145,7 +148,7 @@ class LampClient extends ChangeNotifier {
   Future<void> _heartbeat() async {
     final s = await _send(Cmd.get, expect: 'CURR');
     if (s == null) {
-      if (++_missed >= 3 && status == LampStatus.ready) {
+      if (++_missed >= 4 && status == LampStatus.ready) {
         status = LampStatus.offline;
         error = 'Связь с лампой потеряна';
         notifyListeners();
@@ -162,6 +165,11 @@ class LampClient extends ChangeNotifier {
     await _send(Cmd.alarmsGet, expect: 'ALMS');
     await _send(Cmd.timerGet, expect: 'TMR');
     await _send(Cmd.cycleGet, expect: 'FAV');
+    final v = await _transport?.request('VER', expect: 'VER ');
+    if (v != null) {
+      firmwareVersion = v.substring(4).trim();
+      notifyListeners();
+    }
   }
 
   void disconnect() {
@@ -189,12 +197,13 @@ class LampClient extends ChangeNotifier {
   Future<String?> _send(String command, {String? expect}) async {
     final t = _transport;
     if (t == null) return null;
-    var reply = await t.request(command);
+    expect ??= _expectFor(command);
+    var reply = await t.request(command, expect: expect);
     if (reply == 'AUTH_REQUIRED') {
       final key = (await _p).getString('key:$host');
       final n = await t.request('AUTH_REQ', expect: 'AUTH');
       if (key != null && n != null && n.startsWith('AUTH_NONCE') && await _answer(n.substring(11), key)) {
-        reply = await t.request(command);
+        reply = await t.request(command, expect: expect);
       } else {
         _poll?.cancel();
         status = LampStatus.needPassword;
@@ -206,6 +215,22 @@ class LampClient extends ChangeNotifier {
     _apply(reply);
     if (expect != null && !reply.startsWith(expect)) return null;
     return reply;
+  }
+
+  /// Какой ответ лампа присылает на команду - чтобы не принять запоздавший ответ на другую команду.
+  static String? _expectFor(String command) {
+    if (RegExp(r'^(GET|EFF|BRI|SPD|SCA|P_ON|P_OFF|RND_)').hasMatch(command)) return 'CURR';
+    if (RegExp(r'^(ALM_|DAWN)').hasMatch(command)) return 'ALMS';
+    if (command.startsWith('TMR_')) return 'TMR';
+    if (command.startsWith('FAV_')) return 'FAV';
+    return null;
+  }
+
+  /// Приложение вернулось на экран: телефон мог усыпить сеть, поэтому сбрасываем счётчик пропусков и обновляем всё.
+  Future<void> resume() async {
+    if (status != LampStatus.ready && status != LampStatus.offline) return;
+    _missed = 0;
+    await refresh();
   }
 
   void _apply(String reply) {
@@ -302,7 +327,7 @@ class LampClient extends ChangeNotifier {
 
   /// Состояние облака на лампе; null - лампа не ответила (прошивка без поддержки облака).
   Future<CloudState?> cloudStatus() async {
-    final r = await _transport?.request(Cmd.cloudGet, expect: 'CLOUD');
+    final r = await _transport?.request(Cmd.cloudGet, expect: 'CLOUD', timeout: const Duration(milliseconds: 1500));
     return r == null ? null : CloudState.parse(r);
   }
 

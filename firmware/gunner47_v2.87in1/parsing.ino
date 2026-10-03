@@ -726,6 +726,10 @@ void processInputBuffer(char *inputBuffer, char *outputBuffer, bool generateOutp
     else if (!strncmp_P(inputBuffer, PSTR("RESET"), 5)) { // сброс настроек WIFI по запросу от приложения
       wifiManager.resetSettings();
     }
+    else if (!strncmp_P(inputBuffer, PSTR("VER"), 3)) // версия прошивки для приложения
+    {
+      strcpy_P(inputBuffer, PSTR("VER " FIRMWARE_VERSION));
+    }
     #ifdef USE_CLOUD
     else if (!strncmp_P(inputBuffer, PSTR("CLOUD_"), 6)) // настройка облака для Google Home из приложения, см. cloud.ino
     {

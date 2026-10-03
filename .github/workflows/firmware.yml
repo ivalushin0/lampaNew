@@ -38,6 +38,8 @@ jobs:
 
       - name: Сборка
         run: |
+          sed -i "s/\"2.87in1-lampanew\"/\"2.87in1-lampanew-${GITHUB_RUN_NUMBER}\"/" firmware/gunner47_v2.87in1/Constants.h
+          grep -n FIRMWARE_VERSION firmware/gunner47_v2.87in1/Constants.h
           mkdir -p out
           arduino-cli compile \
             --fqbn esp8266:esp8266:nodemcuv2:eesz=4M2M,xtal=160 \

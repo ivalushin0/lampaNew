@@ -40,7 +40,22 @@ class SectionCard extends StatelessWidget {
 
 /// Толстый ползунок с иконкой и значением в процентах.
 class LabeledSlider extends StatelessWidget {
-  const LabeledSlider({super.key, required this.icon, required this.label, required this.value, required this.min, required this.max, required this.onChanged});
+  const LabeledSlider({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.hint,
+    this.showRawValue = false,
+  });
+
+  final String? hint;
+
+  /// Показывать само значение вместо процента (там, где важны диапазоны значений).
+  final bool showRawValue;
 
   final IconData icon;
   final String label;
@@ -64,15 +79,15 @@ class LabeledSlider extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: t.colorScheme.onSurfaceVariant),
               const SizedBox(width: 8),
-              Text(label, style: t.textTheme.titleMedium),
-              const Spacer(),
+              Expanded(child: Text(label, style: t.textTheme.titleMedium)),
               Text(
-                '$percent%',
+                showRawValue ? '$v' : '$percent%',
                 style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.primary, fontFeatures: const [FontFeature.tabularFigures()]),
               ),
             ],
           ),
         ),
+        if (hint != null) _Hint(hint!),
         Slider(value: v.toDouble(), min: min.toDouble(), max: max.toDouble(), onChanged: (x) => onChanged(x.round())),
       ],
     );
@@ -81,10 +96,14 @@ class LabeledSlider extends StatelessWidget {
 
 /// Цветной ползунок выбора оттенка (для эффектов, где Масштаб - это цвет).
 class HueSlider extends StatelessWidget {
-  const HueSlider({super.key, required this.value, required this.onChanged});
+  const HueSlider({super.key, required this.value, required this.onChanged, this.title = 'Цвет', this.hint, this.min = 1, this.max = 100});
 
-  final int value; // 1..100
+  final int value;
   final ValueChanged<int> onChanged;
+  final String title;
+  final String? hint;
+  final int min;
+  final int max;
 
   @override
   Widget build(BuildContext context) {
@@ -98,16 +117,18 @@ class HueSlider extends StatelessWidget {
             children: [
               Icon(Icons.palette_rounded, size: 20, color: t.colorScheme.onSurfaceVariant),
               const SizedBox(width: 8),
-              Text('Цвет', style: t.textTheme.titleMedium),
+              Expanded(child: Text(title, style: t.textTheme.titleMedium)),
             ],
           ),
         ),
+        if (hint != null) _Hint(hint!),
         const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, box) {
             final w = box.maxWidth;
-            final x = (value.clamp(1, 100) - 1) / 99 * (w - 32) + 16;
-            void pick(double dx) => onChanged(((dx - 16) / (w - 32) * 99 + 1).round().clamp(1, 100));
+            final span = (max - min).clamp(1, 1 << 30);
+            final x = (value.clamp(min, max) - min) / span * (w - 32) + 16;
+            void pick(double dx) => onChanged(((dx - 16) / (w - 32) * span + min).round().clamp(min, max));
             return GestureDetector(
               onPanDown: (d) => pick(d.localPosition.dx),
               onPanUpdate: (d) => pick(d.localPosition.dx),
@@ -132,7 +153,7 @@ class HueSlider extends StatelessWidget {
                       child: Container(
                         width: 16,
                         decoration: BoxDecoration(
-                          color: HSVColor.fromAHSV(1, value * 3.6 % 360, 0.8, 1).toColor(),
+                          color: HSVColor.fromAHSV(1, (value.clamp(min, max) - min) / span * 360 % 360, 0.8, 1).toColor(),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(color: Colors.white, width: 3),
                           boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black38)],
@@ -146,6 +167,21 @@ class HueSlider extends StatelessWidget {
           },
         ),
       ],
+    );
+  }
+}
+
+/// Пояснение под заголовком ползунка.
+class _Hint extends StatelessWidget {
+  const _Hint(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 2, 4, 0),
+      child: Text(text, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
     );
   }
 }

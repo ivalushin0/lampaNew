@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'google_home_screen.dart';
 import 'guide_screen.dart';
 import 'lamp_scope.dart';
+import 'update_tile.dart';
 
 /// Адрес страницы прошивки по USB (GitHub Pages репозитория).
 const flasherUrl = 'https://ivalushin0.github.io/lampaNew/';
@@ -71,7 +72,13 @@ class SettingsTab extends StatelessWidget {
               onTap: s == null ? null : () => _networkDialog(context, s.espMode),
             ),
             const _TimeSyncTile(),
+            ListTile(
+              leading: const Icon(Icons.memory_rounded),
+              title: const Text('Прошивка лампы'),
+              subtitle: Text(client.firmwareVersion ?? 'Старая версия: без пароля, новых эффектов и Google Home'),
+            ),
           ]),
+          group('Приложение', [const UpdateTile()]),
           group('Помощь', [
             ListTile(
               leading: const Icon(Icons.touch_app_rounded),

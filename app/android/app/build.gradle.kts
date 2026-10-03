@@ -10,6 +10,7 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true // нужно для ota_update (обновление по воздуху)
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -29,11 +30,21 @@ android {
         versionName = flutter.versionName
     }
 
+    // Постоянный ключ подписи: обновление по воздуху ставится поверх старой версии, только если подпись совпадает.
+    // Ключ лежит в репозитории, пароль можно переопределить переменной окружения LAMP_KEYSTORE_PASSWORD.
+    signingConfigs {
+        create("lamp") {
+            storeFile = file("lamp-release.p12")
+            storeType = "PKCS12"
+            storePassword = System.getenv("LAMP_KEYSTORE_PASSWORD") ?: "lampa-release-2026"
+            keyAlias = "lamp"
+            keyPassword = System.getenv("LAMP_KEYSTORE_PASSWORD") ?: "lampa-release-2026"
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("lamp")
         }
     }
 }
@@ -46,4 +57,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

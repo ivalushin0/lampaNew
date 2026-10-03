@@ -35,7 +35,7 @@ class DemoTransport implements LampTransport {
     await Future<void>.delayed(const Duration(milliseconds: 15));
     sent.add(command);
     final reply = _handle(command.trim());
-    if (reply == null || (expect != null && !reply.startsWith(expect))) return null;
+    if (reply == null || (expect != null && !reply.startsWith(expect) && reply != 'AUTH_REQUIRED')) return null;
     return reply;
   }
 
@@ -127,6 +127,7 @@ class DemoTransport implements LampTransport {
       cloudUrl = '';
       return 'CLOUD_OK';
     }
+    if (c == 'VER') return 'VER 2.87in1-lampanew-demo';
     if (c == 'CLOUD_GET') return 'CLOUD ${cloudUrl.isEmpty ? 0 : 1} ${cloudUrl.isEmpty ? 0 : 200} $cloudUrl';
     return c;
   }

@@ -32,6 +32,8 @@ void main() {
 
     await tester.tap(find.text('Ещё'));
     await tester.pump(const Duration(seconds: 1));
+    await tester.ensureVisible(find.text('Кнопка лампы'));
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Кнопка лампы'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));

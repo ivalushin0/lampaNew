@@ -93,7 +93,26 @@ class _GoogleHomeScreenState extends State<GoogleHomeScreen> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : !_supported
-                  ? Text('Прошивка лампы не поддерживает Google Home. Обновите её через «Прошить лампу по USB».', style: t.textTheme.bodyLarge)
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          LampScope.of(context).firmwareVersion == null
+                              ? 'Прошивка лампы не поддерживает Google Home. Обновите её через «Прошить лампу по USB».'
+                              : 'Лампа не ответила на запрос настроек облака. Проверьте, что она на связи, и повторите.',
+                          style: t.textTheme.bodyLarge,
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() => _loading = true);
+                            _load();
+                          },
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Повторить'),
+                        ),
+                      ],
+                    )
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [

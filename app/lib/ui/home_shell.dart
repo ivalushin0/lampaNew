@@ -14,8 +14,25 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) LampScope.read(context).resume();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,33 +40,36 @@ class _HomeShellState extends State<HomeShell> {
     final t = Theme.of(context);
     final pages = [const LampTab(), EffectsTab(onPicked: () => setState(() => _tab = 0)), const AlarmsTab(), const SettingsTab()];
     return Scaffold(
-      body: Column(
-        children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            child: client.status == LampStatus.ready || client.status == LampStatus.connecting && client.state != null
-                ? const SizedBox(width: double.infinity)
-                : MaterialBanner(
-                    backgroundColor: t.colorScheme.errorContainer,
-                    leading: Icon(Icons.wifi_off_rounded, color: t.colorScheme.onErrorContainer),
-                    content: Text(client.error ?? 'Подключение...', style: TextStyle(color: t.colorScheme.onErrorContainer)),
-                    actions: [TextButton(onPressed: () => client.connect(client.host!), child: const Text('Повторить'))],
-                  ),
-          ),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 280),
-              transitionBuilder: (child, a) => FadeTransition(
-                opacity: a,
-                child: SlideTransition(
-                  position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(a),
-                  child: child,
-                ),
-              ),
-              child: KeyedSubtree(key: ValueKey(_tab), child: pages[_tab]),
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            AnimatedSize(
+              duration: const Duration(milliseconds: 300),
+              child: client.status == LampStatus.ready || client.status == LampStatus.connecting && client.state != null
+                  ? const SizedBox(width: double.infinity)
+                  : MaterialBanner(
+                      backgroundColor: t.colorScheme.errorContainer,
+                      leading: Icon(Icons.wifi_off_rounded, color: t.colorScheme.onErrorContainer),
+                      content: Text(client.error ?? 'Подключение...', style: TextStyle(color: t.colorScheme.onErrorContainer)),
+                      actions: [TextButton(onPressed: () => client.connect(client.host!), child: const Text('Повторить'))],
+                    ),
             ),
-          ),
-        ],
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(
+                    position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(a),
+                    child: child,
+                  ),
+                ),
+                child: KeyedSubtree(key: ValueKey(_tab), child: pages[_tab]),
+              ),
+            ),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,

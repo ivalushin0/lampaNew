@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../preview/effect_preview.dart';
 import 'lamp_scope.dart';
+import '../core/scale_labels.dart';
 import 'widgets.dart';
 
 /// Главный экран: большое круглое превью, питание, яркость/скорость/масштаб.
@@ -14,6 +15,7 @@ class LampTab extends StatelessWidget {
     final t = Theme.of(context);
     final s = client.state;
     final e = client.effect;
+    final scaleLabel = scaleLabelFor(e.id);
     final on = s?.on ?? false;
     final speedNorm = s == null ? 0.5 : ((s.speed - e.speedMin) / (e.speedMax - e.speedMin).clamp(1, 255)).clamp(0.0, 1.0);
 
@@ -127,16 +129,34 @@ class LampTab extends StatelessWidget {
                             onChanged: client.setSpeed,
                           ),
                           const SizedBox(height: 8),
-                          e.scaleIsColor
-                              ? HueSlider(value: s.scale, onChanged: client.setScale)
-                              : LabeledSlider(
-                                  icon: Icons.zoom_out_map_rounded,
-                                  label: 'Масштаб',
-                                  value: s.scale,
-                                  min: e.scaleMin,
-                                  max: e.scaleMax,
-                                  onChanged: client.setScale,
-                                ),
+                          if (scaleLabel.unused)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                              child: Text(
+                                'У этого эффекта нет третьей настройки',
+                                style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                              ),
+                            )
+                          else if (e.scaleIsColor)
+                            HueSlider(
+                              title: scaleLabel.title,
+                              hint: scaleLabel.hint,
+                              value: s.scale,
+                              min: e.scaleMin,
+                              max: e.scaleMax,
+                              onChanged: client.setScale,
+                            )
+                          else
+                            LabeledSlider(
+                              icon: Icons.tune_rounded,
+                              label: scaleLabel.title,
+                              hint: scaleLabel.hint,
+                              showRawValue: scaleLabel.hint != null,
+                              value: s.scale,
+                              min: e.scaleMin,
+                              max: e.scaleMax,
+                              onChanged: client.setScale,
+                            ),
                           const SizedBox(height: 8),
                           Align(
                             alignment: Alignment.centerRight,
