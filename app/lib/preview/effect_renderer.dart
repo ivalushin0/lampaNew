@@ -2,10 +2,18 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
+/// Источник кадров 16x16 для превью: строки сверху вниз.
+abstract class FrameSource {
+  Color colorAt(int i);
+
+  /// Средний цвет кадра - для свечения вокруг превью.
+  Color get average;
+}
+
 /// Упрощённая симуляция эффектов лампы на матрице 16x16 для превью в приложении.
-/// Это не копия кода прошивки: каждый эффект передаёт характер оригинала (цвета, движение, мягкость).
-/// Шесть новых эффектов (85-90) повторяют алгоритм из firmware/.../effectsSoft.ino.
-class EffectRenderer {
+/// Основное превью - записанные кадры настоящей прошивки (recorded_effects.dart); симуляция нужна,
+/// пока кадры загружаются, и если их нет в сборке.
+class EffectRenderer implements FrameSource {
   EffectRenderer(this.effect, {this.scale = 50, this.speed = 0.5}) : _fx = _create(effect);
 
   static const int size = 16;
@@ -29,9 +37,10 @@ class EffectRenderer {
     _fx.frame(this, _t, dt * k);
   }
 
+  @override
   Color colorAt(int i) => Color.fromARGB(255, (r[i].clamp(0, 1) * 255).round(), (g[i].clamp(0, 1) * 255).round(), (b[i].clamp(0, 1) * 255).round());
 
-  /// Средний цвет кадра - для свечения вокруг превью.
+  @override
   Color get average {
     double sr = 0, sg = 0, sb = 0;
     for (var i = 0; i < size * size; i++) {

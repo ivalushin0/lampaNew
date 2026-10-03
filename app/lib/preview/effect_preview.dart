@@ -4,7 +4,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../core/effect_catalog.dart';
 import 'effect_renderer.dart';
+import 'recorded_effects.dart';
 
 /// Круглое анимированное превью эффекта - так, как он выглядит через рассеиватель лампы.
 class EffectPreview extends StatefulWidget {
@@ -17,6 +19,8 @@ class EffectPreview extends StatefulWidget {
     this.on = true,
     this.glow = true,
     this.fps = 30,
+    this.lampScale,
+    this.lampSpeed,
   });
 
   final int effect;
@@ -27,12 +31,17 @@ class EffectPreview extends StatefulWidget {
   final bool glow;
   final int fps;
 
+  /// Масштаб и скорость в единицах прошивки - для записанных кадров. null - заводские, как при записи.
+  final int? lampScale;
+  final int? lampSpeed;
+
   @override
   State<EffectPreview> createState() => _EffectPreviewState();
 }
 
 class _EffectPreviewState extends State<EffectPreview> with SingleTickerProviderStateMixin {
   late EffectRenderer _renderer;
+  RecordedPlayer? _player;
   late final Ticker _ticker;
   final _repaint = ValueNotifier<int>(0);
   Duration _last = Duration.zero;
@@ -46,6 +55,26 @@ class _EffectPreviewState extends State<EffectPreview> with SingleTickerProvider
       _renderer.step(1 / 30); // чтобы первый кадр не был пустым
     }
     _ticker = createTicker(_tick)..start();
+    _loadRecorded();
+  }
+
+  FrameSource get _source => _player ?? _renderer;
+
+  Future<void> _loadRecorded() async {
+    final effect = widget.effect;
+    final index = await RecordedEffects.index();
+    final data = index == null ? null : await RecordedEffects.frames(effect);
+    if (!mounted || effect != widget.effect || index == null || data == null || data.isEmpty) return;
+    final info = effectCatalog.where((e) => e.id == effect);
+    _player = RecordedPlayer(
+      effect,
+      data,
+      index,
+      scaleIsColor: info.isNotEmpty && info.first.scaleIsColor,
+      scale: widget.lampScale,
+      speed: widget.lampSpeed,
+    )..step(0);
+    _repaint.value++;
   }
 
   EffectRenderer _make() => EffectRenderer(widget.effect, scale: widget.scale, speed: widget.speed);
@@ -58,7 +87,12 @@ class _EffectPreviewState extends State<EffectPreview> with SingleTickerProvider
       for (var i = 0; i < 20; i++) {
         _renderer.step(1 / 30);
       }
+      _player = null;
+      _loadRecorded();
     }
+    _player
+      ?..scale = widget.lampScale
+      ..speed = widget.lampSpeed;
     _renderer
       ..scale = widget.scale
       ..speed = widget.speed;
@@ -70,7 +104,11 @@ class _EffectPreviewState extends State<EffectPreview> with SingleTickerProvider
     _acc += dt;
     final frame = 1 / widget.fps;
     if (_acc < frame) return;
-    _renderer.step(_acc);
+    if (_player != null) {
+      _player!.step(_acc);
+    } else {
+      _renderer.step(_acc);
+    }
     _acc = 0;
     _repaint.value++;
   }
@@ -87,7 +125,7 @@ class _EffectPreviewState extends State<EffectPreview> with SingleTickerProvider
     return RepaintBoundary(
       child: AspectRatio(
         aspectRatio: _LampPainter.aspect,
-        child: CustomPaint(painter: _LampPainter(_renderer, _repaint, widget.brightness, widget.on, widget.glow)),
+        child: CustomPaint(painter: _LampPainter(_source, _repaint, widget.brightness, widget.on, widget.glow)),
       ),
     );
   }
@@ -96,7 +134,7 @@ class _EffectPreviewState extends State<EffectPreview> with SingleTickerProvider
 class _LampPainter extends CustomPainter {
   _LampPainter(this.renderer, Listenable repaint, this.brightness, this.on, this.glow) : super(repaint: repaint);
 
-  final EffectRenderer renderer;
+  final FrameSource renderer;
   final double brightness;
   final bool on;
   final bool glow;

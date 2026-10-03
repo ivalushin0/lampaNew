@@ -26,6 +26,7 @@ jobs:
           g++ -std=c++11 -Wall -Wno-deprecated-declarations -Istubs auth_test.cpp -o auth_test -lcrypto
           ./auth_test
           ./run_effects_test.sh
+          sh fxhost/run.sh build/fx 5 1
 
       - uses: arduino/setup-arduino-cli@v2
 

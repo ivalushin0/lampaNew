@@ -53,7 +53,7 @@ class LampTab extends StatelessWidget {
                   scale: on ? 1 : 0.92,
                   duration: const Duration(milliseconds: 500),
                   curve: Curves.easeOutBack,
-                  child: EffectPreview(effect: e.id, scale: s?.scale ?? 50, speed: speedNorm, brightness: (s?.brightness ?? 128) / 255, on: on),
+                  child: EffectPreview(effect: e.id, scale: s?.scale ?? 50, speed: speedNorm, lampScale: s?.scale, lampSpeed: s?.speed, brightness: (s?.brightness ?? 128) / 255, on: on),
                 ),
               ),
             ),
