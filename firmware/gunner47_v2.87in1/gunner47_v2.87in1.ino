@@ -434,6 +434,7 @@ uint8_t FavoritesManager::FavoriteModes[MODE_AMOUNT] = {0};
 uint32_t FavoritesManager::nextModeAt = 0UL;
 
 
+bool wifiSetupMode = false;                                 // лампа ждёт настройки Wi-Fi (точка доступа LedLamp), см. wifi.ino
 char TextTicker[MAX_UDP_BUFFER_SIZE];                       // текст бегущей строки (раньше указатель на константу, и текст из приложения записывался поверх неё)
 int Painting = 0; CRGB DriwingColor = CRGB(255, 255, 255);
 

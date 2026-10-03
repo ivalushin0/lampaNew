@@ -63,9 +63,11 @@ void main() {
     await tester.tap(find.text('Домашний Wi-Fi'));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.enterText(find.byType(TextField), 'secret123');
-    await tester.tap(find.text('Подключить'));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.testTextInput.receiveAction(TextInputAction.done); // «Готово» на клавиатуре отправляет пароль
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 300)); // панель уезжает вниз
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    }
     expect(find.text('Лампа подключается'), findsOneWidget);
 
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2500))); // демо-лампа подключается за 2 с

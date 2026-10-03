@@ -81,7 +81,9 @@ ThemeData buildTheme(Color seed, Brightness brightness) {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: scheme.surfaceContainerHighest,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+      // заливка без рамки: подпись остаётся внутри поля (с OutlineInputBorder она всплывала над ним)
+      border: UnderlineInputBorder(borderRadius: BorderRadius.circular(20), borderSide: BorderSide.none),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: FadeForwardsPageTransitionsBuilder()}),
   );

@@ -120,44 +120,65 @@ class _WifiSetupScreenState extends State<WifiSetupScreen> {
     final ssidCtl = TextEditingController(text: net?.ssid ?? '');
     final passCtl = TextEditingController();
     var hidden = true;
-    final ok = await showDialog<bool>(
+    final ok = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDlg) => AlertDialog(
-          icon: const Icon(Icons.wifi_password_rounded),
-          title: Text(net?.ssid ?? 'Другая сеть'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (net == null) ...[
-                TextField(
-                  controller: ssidCtl,
-                  decoration: const InputDecoration(labelText: 'Имя сети'),
-                ),
-                const SizedBox(height: 12),
-              ],
-              if (net == null || net.secured)
-                TextField(
-                  controller: passCtl,
-                  obscureText: hidden,
-                  autofocus: net != null,
-                  decoration: InputDecoration(
-                    labelText: 'Пароль Wi-Fi',
-                    suffixIcon: IconButton(
-                      icon: Icon(hidden ? Icons.visibility_rounded : Icons.visibility_off_rounded),
-                      onPressed: () => setDlg(() => hidden = !hidden),
+        builder: (context, setSheet) {
+          final t = Theme.of(context);
+          void submit() => Navigator.pop(context, true);
+          return Padding(
+            // панель поднимается над клавиатурой
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + MediaQuery.viewInsetsOf(context).bottom),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(net == null || net.secured ? Icons.wifi_password_rounded : Icons.wifi_rounded, color: t.colorScheme.primary, size: 28),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(net?.ssid ?? 'Другая сеть', style: t.textTheme.headlineSmall, overflow: TextOverflow.ellipsis),
                     ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                if (net == null) ...[
+                  TextField(
+                    controller: ssidCtl,
+                    autofocus: true,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(labelText: 'Имя сети', prefixIcon: Icon(Icons.router_rounded)),
                   ),
-                )
-              else
-                const Text('Открытая сеть, пароль не нужен'),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
-            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Подключить')),
-          ],
-        ),
+                  const SizedBox(height: 12),
+                ],
+                if (net == null || net.secured)
+                  TextField(
+                    controller: passCtl,
+                    obscureText: hidden,
+                    autofocus: net != null,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => submit(),
+                    decoration: InputDecoration(
+                      labelText: 'Пароль Wi-Fi',
+                      prefixIcon: const Icon(Icons.key_rounded),
+                      suffixIcon: IconButton(
+                        icon: Icon(hidden ? Icons.visibility_rounded : Icons.visibility_off_rounded),
+                        onPressed: () => setSheet(() => hidden = !hidden),
+                      ),
+                    ),
+                  )
+                else
+                  Text('Открытая сеть, пароль не нужен', style: t.textTheme.bodyLarge),
+                const SizedBox(height: 20),
+                FilledButton.icon(onPressed: submit, icon: const Icon(Icons.link_rounded), label: const Text('Подключить лампу')),
+              ],
+            ),
+          );
+        },
       ),
     );
     if (ok != true || !mounted) return;
