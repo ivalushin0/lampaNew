@@ -288,7 +288,10 @@ export class LampHub {
   }
 
   // какой цвет показать в Google Home: оттенок белого, если его выбрали там и лампа всё ещё на нём
+  // undefined (поле не передаётся), если на лампе эффект, а не «Цвет»: масштаб эффекта - не оттенок,
+  // и Google показывал случайный цвет (например, зелёный ползунок)
   async colorState(s) {
+    if (s.effect !== 1) return undefined;
     const k = await this.storage.get('whiteK');
     if (k && s.effect === 1 && s.scale === WHITE_SCALE) return { temperatureK: k };
     return { spectrumHsv: { hue: hueForScale(s.scale), saturation: 1, value: 1 } };

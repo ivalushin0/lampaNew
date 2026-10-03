@@ -143,6 +143,12 @@ await google('action.devices.EXECUTE', { commands: [{ devices: [{ id: 'lamp1' }]
 r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 0 128 200 50 1 1 1 0 1 21:00:06' });
 assert.deepEqual((await r.text()).split('\n'), ['EFF1', 'SCA1', 'SPD255', 'BRI128']);
 
+// на эффекте (не «Цвет») цвет в Google не передаётся
+await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 86 128 200 50 1 1 1 0 1 21:00:07' });
+q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
+assert.equal(q.payload.devices.lamp1.color, undefined);
+assert.equal(q.payload.devices.lamp1.currentModeSettings.effect, 'e86');
+
 await google('action.devices.DISCONNECT');
 assert.equal((await call('/fulfillment', { method: 'POST', headers: { authorization: 'Bearer ' + tok.access_token }, body: '{}' })).status, 401);
 console.log('worker: все проверки прошли');
