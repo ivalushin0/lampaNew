@@ -1,0 +1,11 @@
+{
+  "name": "Лампа (gunner47 v2.87in1 + пароль и мягкие эффекты)",
+  "version": "__VERSION__",
+  "new_install_prompt_erase": true,
+  "builds": [
+    {
+      "chipFamily": "ESP8266",
+      "parts": [{ "path": "firmware.bin", "offset": 0 }]
+    }
+  ]
+}
