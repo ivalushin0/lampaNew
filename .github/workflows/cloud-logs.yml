@@ -1,0 +1,25 @@
+# Журнал облака: несколько минут показывает запросы к Worker (что присылает Google Home, ошибки).
+# Запуск: Actions -> «Журнал облака» -> Run workflow. Ключ Cloudflare берётся из секретов и наружу не выходит.
+name: Журнал облака
+
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: 'Сколько секунд слушать'
+        default: '180'
+
+jobs:
+  tail:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Журнал
+        working-directory: cloud
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: timeout ${{ inputs.seconds }} npx -y wrangler@4 tail --format pretty || true

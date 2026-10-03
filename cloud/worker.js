@@ -257,6 +257,8 @@ export class LampHub {
     const body = await request.json();
     const input = body.inputs?.[0] || {};
     const requestId = body.requestId;
+    // для журнала облака (workflow «Журнал облака»): что прислал Google, без токенов
+    console.log('google', input.intent, JSON.stringify(input.payload || {}));
     switch (input.intent) {
       case 'action.devices.SYNC':
         return json({ requestId, payload: { agentUserId: 'lamp-owner', devices: [syncDevice()] } });
