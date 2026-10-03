@@ -15,6 +15,18 @@ const WHITE_MIN_K = 2000;
 const WHITE_MAX_K = 6500;
 const WHITE_SCALE = 11;
 const whiteSaturation = (k) => Math.round(200 * (1 - (Math.min(WHITE_MAX_K, Math.max(WHITE_MIN_K, k)) - WHITE_MIN_K) / (WHITE_MAX_K - WHITE_MIN_K)));
+// Оттенок в Google - обычный круг HSV (градусы), а в лампе - радуга FastLED (масштаб * 2.55): у неё красному,
+// оранжевому и жёлтому отведено больше места. Опорные точки: обычный оттенок и оттенок FastLED.
+const STD_HUE = [0, 30, 60, 120, 150, 240, 270, 330, 360];
+const FL_HUE = [0, 32, 64, 96, 128, 160, 192, 224, 256];
+function mapHue(v, from, to) {
+  for (let i = 1; i < from.length; i++) {
+    if (v <= from[i]) return to[i - 1] + ((v - from[i - 1]) / (from[i] - from[i - 1])) * (to[i] - to[i - 1]);
+  }
+  return to[to.length - 1];
+}
+export const scaleForHue = (hue) => Math.min(100, Math.max(1, Math.round(mapHue(((hue % 360) + 360) % 360, STD_HUE, FL_HUE) / 2.55)));
+export const hueForScale = (scale) => Math.round(mapHue((scale * 2.55) % 256, FL_HUE, STD_HUE)) % 360;
 const SEEN_SAVE_MS = 60_000; // время связи пишется в хранилище не чаще раза в минуту (в памяти - каждый опрос)
 const ACCESS_TTL = 3600; // секунд
 const CODE_TTL_MS = 10 * 60_000;
@@ -276,10 +288,13 @@ export class LampHub {
   }
 
   // какой цвет показать в Google Home: оттенок белого, если его выбрали там и лампа всё ещё на нём
+  // undefined (поле не передаётся), если на лампе эффект, а не «Цвет»: масштаб эффекта - не оттенок,
+  // и Google показывал случайный цвет (например, зелёный ползунок)
   async colorState(s) {
+    if (s.effect !== 1) return undefined;
     const k = await this.storage.get('whiteK');
     if (k && s.effect === 1 && s.scale === WHITE_SCALE) return { temperatureK: k };
-    return { spectrumHsv: { hue: Math.round(s.scale * 3.6) % 360, saturation: 1, value: 1 } };
+    return { spectrumHsv: { hue: hueForScale(s.scale), saturation: 1, value: 1 } };
   }
 
   async execute(commands) {
@@ -288,17 +303,19 @@ export class LampHub {
     }
     const out = [];
     const s = (await this.storage.get('state')) || { on: false, brightness: 128, effect: 0, scale: 50 };
+    // «включить» шлётся, только если лампа была выключена: на горящей лампе P_ON заново разжигает её с нуля (мигание)
+    const wasOn = s.on;
     for (const c of commands) {
       for (const e of c.execution || []) {
         const p = e.params || {};
         switch (e.command) {
           case 'action.devices.commands.OnOff':
-            out.push(p.on ? 'P_ON' : 'P_OFF');
+            if (!p.on) out.push('P_OFF');
             s.on = !!p.on;
             break;
           case 'action.devices.commands.BrightnessAbsolute':
             s.brightness = Math.max(1, Math.round((p.brightness / 100) * 255));
-            out.push('BRI' + s.brightness, 'P_ON');
+            out.push('BRI' + s.brightness);
             s.on = true;
             break;
           case 'action.devices.commands.ColorAbsolute': {
@@ -307,13 +324,13 @@ export class LampHub {
             if (k) {
               s.scale = WHITE_SCALE;
               s.speed = whiteSaturation(k);
-              out.push('EFF1', 'SCA' + s.scale, 'SPD' + s.speed, 'BRI' + s.brightness, 'P_ON');
+              out.push('EFF1', 'SCA' + s.scale, 'SPD' + s.speed, 'BRI' + s.brightness);
               await this.storage.put('whiteK', k);
             } else {
               const hue = p.color?.spectrumHSV?.hue ?? p.color?.spectrumHsv?.hue ?? 0;
-              s.scale = Math.max(1, Math.round(hue / 3.6));
+              s.scale = scaleForHue(hue);
               s.speed = 255; // насыщенный цвет
-              out.push('EFF1', 'SCA' + s.scale, 'SPD255', 'BRI' + s.brightness, 'P_ON'); // у каждого эффекта своя яркость - оставляем текущую
+              out.push('EFF1', 'SCA' + s.scale, 'SPD255', 'BRI' + s.brightness); // у каждого эффекта своя яркость - оставляем текущую
               await this.storage.delete('whiteK');
             }
             s.on = true;
@@ -324,7 +341,7 @@ export class LampHub {
             const id = v ? parseInt(String(v).slice(1), 10) : NaN;
             if (EFFECTS.some(([e]) => e === id)) {
               s.effect = id;
-              out.push('EFF' + id, 'BRI' + s.brightness, 'P_ON');
+              out.push('EFF' + id, 'BRI' + s.brightness);
               s.on = true;
             }
             break;
@@ -332,6 +349,7 @@ export class LampHub {
         }
       }
     }
+    if (s.on && !wasOn) out.push('P_ON');
     await this.enqueue(out);
     await this.storage.put('state', s);
     this.savedState = null; // в хранилище ожидаемое состояние - следующий опрос запишет настоящее

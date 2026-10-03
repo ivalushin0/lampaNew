@@ -1,6 +1,6 @@
 // Проверка worker.js без Cloudflare: Durable Object имитируется Map-хранилищем. Запуск: node test.mjs
 import assert from 'node:assert/strict';
-import worker, { LampHub, parseCurr } from './worker.js';
+import worker, { LampHub, parseCurr, scaleForHue, hueForScale } from './worker.js';
 
 class Storage {
   m = new Map();
@@ -76,7 +76,7 @@ ex = await google('action.devices.EXECUTE', {
 assert.equal(ex.payload.commands[0].status, 'SUCCESS');
 // лампа ещё выключена: её состояние пришло до выполнения команд и не должно затереть результат команды
 r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 42 128 200 50 0 1 1 0 1 21:00:00' });
-assert.deepEqual((await r.text()).split('\n'), ['P_ON', 'BRI128', 'P_ON', 'EFF86', 'BRI128', 'P_ON', 'EFF1', 'SCA67', 'SPD255', 'BRI128', 'P_ON']);
+assert.deepEqual((await r.text()).split('\n'), ['BRI128', 'EFF86', 'BRI128', 'EFF1', 'SCA63', 'SPD255', 'BRI128', 'P_ON']);
 q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
 assert.equal(q.payload.devices.lamp1.on, true);
 assert.equal(q.payload.devices.lamp1.brightness, 50);
@@ -130,6 +130,24 @@ assert.equal(q.payload.devices.lamp1.on, false);
   ({ cmds } = await color({ spectrumHSV: { hue: 120, saturation: 1, value: 1 } }));
   assert.ok(cmds.includes('SPD255'));
 }
+
+// оттенок Google <-> радуга FastLED: красный, зелёный и синий остаются собой
+assert.equal(scaleForHue(0), 1);
+assert.equal(scaleForHue(120), 38); // FastLED 96 - зелёный
+assert.equal(scaleForHue(240), 63); // FastLED 160 - синий
+for (const h of [0, 30, 60, 120, 200, 240, 300]) assert.ok(Math.abs(hueForScale(scaleForHue(h)) - h) <= 4, 'оттенок ' + h);
+
+// на горящую лампу «включить» не шлётся: прошивка заново разожгла бы её с нуля (мигание)
+await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 0 128 200 50 1 1 1 0 1 21:00:05' });
+await google('action.devices.EXECUTE', { commands: [{ devices: [{ id: 'lamp1' }], execution: [{ command: 'action.devices.commands.ColorAbsolute', params: { color: { spectrumHSV: { hue: 0, saturation: 1, value: 1 } } } }] }] });
+r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 0 128 200 50 1 1 1 0 1 21:00:06' });
+assert.deepEqual((await r.text()).split('\n'), ['EFF1', 'SCA1', 'SPD255', 'BRI128']);
+
+// на эффекте (не «Цвет») цвет в Google не передаётся
+await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 86 128 200 50 1 1 1 0 1 21:00:07' });
+q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
+assert.equal(q.payload.devices.lamp1.color, undefined);
+assert.equal(q.payload.devices.lamp1.currentModeSettings.effect, 'e86');
 
 await google('action.devices.DISCONNECT');
 assert.equal((await call('/fulfillment', { method: 'POST', headers: { authorization: 'Bearer ' + tok.access_token }, body: '{}' })).status, 401);
