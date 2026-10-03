@@ -162,18 +162,18 @@ class _LampPainter extends CustomPainter {
     final exposure = (0.45 / math.max(0.01, math.max(avg.r, math.max(avg.g, avg.b)))).clamp(1.0, 3.0);
     // яркость лампы - после гаммы, на готовом цвете: так 1 % заметно тусклее 100 % (до гаммы разница сжималась)
     final level = math.sqrt(brightness.clamp(0.0, 1.0));
-    final dim = on ? 0.28 + 0.72 * level : 0.0;
+    final dim = on ? 0.5 + 0.5 * level : 0.0;
     final vis = on ? exposure : 0.0;
     // на большой яркости свет «пересвечивает» к белому, как у настоящей яркой лампы
-    final bloom = on ? math.pow(((level - 0.55) / 0.45).clamp(0.0, 1.0), 1.5).toDouble() * 0.55 : 0.0;
+    final bloom = on ? math.pow(((level - 0.4) / 0.6).clamp(0.0, 1.0), 1.3).toDouble() * 0.85 : 0.0;
 
     if (glow && on) {
       // ореол растёт с яркостью: на минимуме почти не виден, на максимуме лампа светит вокруг
       canvas.drawRRect(
-        tubeShape.inflate(w * (0.02 + 0.08 * level)),
+        tubeShape.inflate(w * (0.04 + 0.1 * level)),
         Paint()
-          ..color = _shown(avg, 1).withValues(alpha: (0.08 + 0.72 * level * level).clamp(0.0, 1.0))
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * (0.06 + 0.26 * level)),
+          ..color = _shown(avg, 1).withValues(alpha: (0.3 + 0.65 * level).clamp(0.0, 1.0))
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * (0.12 + 0.3 * level)),
       );
     }
 

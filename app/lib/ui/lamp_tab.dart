@@ -218,34 +218,47 @@ class _Settings extends StatelessWidget {
                   max: e.speedMax,
                   onChanged: client.setSpeed,
                 ),
-                if (scaleLabel.unused)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-                    child: Text(
-                      'У этого эффекта нет третьей настройки',
-                      style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                // место под третью настройку - как у самого высокого варианта (две строки подсказки):
+                // при смене эффекта кнопки выше не прыгают и «Случайно» остаётся под пальцем
+                Stack(
+                  children: [
+                    const Visibility(
+                      visible: false,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: LabeledSlider(icon: Icons.tune_rounded, label: ' ', hint: ' \n ', value: 0, min: 0, max: 1, onChanged: _ignore),
                     ),
-                  )
-                else if (e.scaleIsColor)
-                  HueSlider(
-                    title: scaleLabel.title,
-                    hint: scaleLabel.hint,
-                    value: s.scale,
-                    min: e.scaleMin,
-                    max: e.scaleMax,
-                    onChanged: client.setScale,
-                  )
-                else
-                  LabeledSlider(
-                    icon: Icons.tune_rounded,
-                    label: scaleLabel.title,
-                    hint: scaleLabel.hint,
-                    showRawValue: scaleLabel.hint != null,
-                    value: s.scale,
-                    min: e.scaleMin,
-                    max: e.scaleMax,
-                    onChanged: client.setScale,
-                  ),
+                    if (scaleLabel.unused)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                        child: Text(
+                          'У этого эффекта нет третьей настройки',
+                          style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                        ),
+                      )
+                    else if (e.scaleIsColor)
+                      HueSlider(
+                        title: scaleLabel.title,
+                        hint: scaleLabel.hint,
+                        value: s.scale,
+                        min: e.scaleMin,
+                        max: e.scaleMax,
+                        onChanged: client.setScale,
+                      )
+                    else
+                      LabeledSlider(
+                        icon: Icons.tune_rounded,
+                        label: scaleLabel.title,
+                        hint: scaleLabel.hint,
+                        showRawValue: scaleLabel.hint != null,
+                        value: s.scale,
+                        min: e.scaleMin,
+                        max: e.scaleMax,
+                        onChanged: client.setScale,
+                      ),
+                  ],
+                ),
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton.icon(
@@ -259,3 +272,5 @@ class _Settings extends StatelessWidget {
     );
   }
 }
+
+void _ignore(int _) {}

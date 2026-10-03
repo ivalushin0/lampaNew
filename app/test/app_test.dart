@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamp_app/core/lamp_client.dart';
+import 'package:lamp_app/core/scale_labels.dart';
+import 'package:lamp_app/core/effect_catalog.dart';
 import 'package:lamp_app/main.dart';
 import 'package:lamp_app/preview/effect_preview.dart';
 import 'package:lamp_app/ui/lamp_tab.dart';
@@ -98,6 +100,35 @@ void main() {
     expect(lamp.dx, lessThan(915 / 2));
     expect(slider.dx, greaterThan(lamp.dx));
     expect(tester.takeException(), isNull); // ничего не вылезло за край
+    client.disconnect();
+  });
+
+  testWidgets('кнопки не прыгают при смене эффекта', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    final client = LampClient();
+    await tester.pumpWidget(LampApp(client: client, autoConnect: false));
+    await tester.runAsync(() => client.connect(LampClient.demoHost));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    // эффекты с длинной подсказкой, без подсказки, без третьей настройки и с цветом
+    final kinds = <int>{};
+    final picked = <int>[];
+    for (final e in effectCatalog.where((e) => !e.isUtility)) {
+      final l = scaleLabelFor(e.id);
+      final kind = l.unused ? 0 : e.scaleIsColor ? 1 : l.hint == null ? 2 : 3;
+      if (kinds.add(kind)) picked.add(e.id);
+    }
+    expect(picked.length, 4);
+    double? y;
+    for (final id in picked) {
+      await tester.runAsync(() => client.selectEffect(id));
+      await tester.pump(const Duration(milliseconds: 400));
+      final now = tester.getCenter(find.text('Случайно')).dy;
+      y ??= now;
+      expect(now, closeTo(y, 0.5), reason: 'эффект $id');
+    }
     client.disconnect();
   });
 }
