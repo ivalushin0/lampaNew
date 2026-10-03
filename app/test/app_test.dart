@@ -10,9 +10,9 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(420, 900));
     final client = LampClient();
     await tester.pumpWidget(LampApp(client: client, autoConnect: false));
-    expect(find.text('Подключите лампу'), findsOneWidget);
+    expect(find.text('Привет! Подключим лампу'), findsOneWidget);
 
-    await tester.tap(find.text('Демо без лампы'));
+    await tester.tap(find.text('Посмотреть без лампы'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Закат'), findsOneWidget);
@@ -32,13 +32,49 @@ void main() {
 
     await tester.tap(find.text('Ещё'));
     await tester.pump(const Duration(seconds: 1));
-    await tester.ensureVisible(find.text('Кнопка лампы'));
+    await tester.dragUntilVisible(find.text('Кнопка лампы'), find.byType(ListView).last, const Offset(0, -300));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Кнопка лампы'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('Сброс забытого пароля'), findsOneWidget);
+    expect(find.text('Включить или выключить'), findsOneWidget);
+    await tester.dragUntilVisible(find.text('Полный сброс'), find.byType(ListView).last, const Offset(0, -300));
+    expect(find.text('Сбросить пароль'), findsOneWidget);
+
+    client.disconnect();
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('мастер Wi-Fi: выбор сети, пароль, подключение', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    final client = LampClient();
+    await tester.pumpWidget(LampApp(client: client, autoConnect: false));
+    await tester.runAsync(() => client.connect(LampClient.demoHost));
+    client.startWizard(fromStep: 2);
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Выберите домашний Wi-Fi'), findsOneWidget);
+    expect(find.text('Домашний Wi-Fi'), findsOneWidget); // две точки доступа одной сети - одна строка
+    expect(find.text('Кафе у дома'), findsOneWidget);
+
+    await tester.tap(find.text('Домашний Wi-Fi'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.enterText(find.byType(TextField), 'secret123');
+    await tester.tap(find.text('Подключить'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Лампа подключается'), findsOneWidget);
+
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2500))); // демо-лампа подключается за 2 с
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 800));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    }
+    expect(find.text('Готово!'), findsOneWidget);
+    expect(find.textContaining('192.168.1.77'), findsOneWidget);
 
     client.disconnect();
     await tester.pumpWidget(const SizedBox());

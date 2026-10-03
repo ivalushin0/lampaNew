@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:ota_update/ota_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// Обновление приложения по воздуху из GitHub Releases репозитория.
@@ -26,7 +27,9 @@ class Updater {
   /// Ищет релиз новее установленной версии.
   static Future<UpdateCheck> check({http.Client? client}) async {
     final info = await PackageInfo.fromPlatform();
-    final current = int.tryParse(info.buildNumber) ?? 0;
+    // при сборке APK под отдельные процессоры Android добавляет к номеру сборки 1000 * номер архитектуры
+    final current = (int.tryParse(info.buildNumber) ?? 0) % 1000;
+    final abi = await _abi();
     final currentVersion = '${info.version} (${info.buildNumber})';
     final c = client ?? http.Client();
     try {
@@ -37,7 +40,7 @@ class Updater {
         return UpdateCheck(currentVersion: currentVersion, error: 'Репозиторий приватный: приложение не видит обновления, пока он не станет публичным');
       }
       if (r.statusCode != 200) return UpdateCheck(currentVersion: currentVersion, error: 'GitHub ответил ошибкой ${r.statusCode}');
-      final update = pickUpdate(jsonDecode(r.body) as List<dynamic>, current);
+      final update = pickUpdate(jsonDecode(r.body) as List<dynamic>, current, abi: abi);
       return UpdateCheck(currentVersion: currentVersion, update: update);
     } catch (e) {
       return UpdateCheck(currentVersion: currentVersion, error: 'Нет связи с GitHub');
@@ -47,7 +50,25 @@ class Updater {
   }
 
   /// Выбирает самый новый релиз приложения (тег app-vN) с номером сборки больше текущего.
-  static AppUpdate? pickUpdate(List<dynamic> releases, int currentBuild) {
+  static Future<String?> _abi() async {
+    try {
+      return await OtaUpdate().getAbi();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Файл APK под процессор телефона: lamp-arm64-v8a.apk, lamp-armeabi-v7a.apk, lamp-x86_64.apk; иначе любой APK.
+  static Map<String, dynamic>? _assetFor(List<Map<String, dynamic>> apks, String? abi) {
+    if (apks.isEmpty) return null;
+    if (abi != null) {
+      final exact = apks.where((a) => a['name'] == 'lamp-$abi.apk').firstOrNull;
+      if (exact != null) return exact;
+    }
+    return apks.where((a) => a['name'] == 'lamp-arm64-v8a.apk').firstOrNull ?? apks.first;
+  }
+
+  static AppUpdate? pickUpdate(List<dynamic> releases, int currentBuild, {String? abi}) {
     AppUpdate? best;
     for (final r in releases.cast<Map<String, dynamic>>()) {
       if (r['draft'] == true || r['prerelease'] == true) continue;
@@ -56,7 +77,7 @@ class Updater {
       final build = int.parse(m.group(1)!);
       if (build <= currentBuild || (best != null && build <= best.build)) continue;
       final assets = (r['assets'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
-      final apk = assets.where((a) => (a['name'] as String? ?? '').endsWith('.apk')).firstOrNull;
+      final apk = _assetFor(assets.where((a) => (a['name'] as String? ?? '').endsWith('.apk')).toList(), abi);
       if (apk == null) continue;
       best = AppUpdate(
         build: build,

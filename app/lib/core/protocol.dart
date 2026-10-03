@@ -127,6 +127,42 @@ class CloudState {
   }
 }
 
+/// Сеть Wi-Fi, которую видит лампа.
+class WifiNet {
+  const WifiNet(this.ssid, this.rssi, this.secured);
+  final String ssid;
+  final int rssi;
+  final bool secured;
+
+  /// `WIFI_ITEM <n> <rssi> <0/1> <имя сети>`
+  static WifiNet? parse(String reply) {
+    final m = RegExp(r'^WIFI_ITEM (\d+) (-?\d+) ([01]) (.+)$').firstMatch(reply);
+    if (m == null) return null;
+    return WifiNet(m.group(4)!, int.parse(m.group(2)!), m.group(3) == '1');
+  }
+
+  /// Уровень сигнала 0..3 для значка.
+  int get bars => rssi >= -55 ? 3 : (rssi >= -67 ? 2 : (rssi >= -78 ? 1 : 0));
+}
+
+/// Состояние подключения лампы к Wi-Fi: `WIFI_STATUS <espMode> <настройка> <этап> <ip> <сеть>`
+class WifiStatus {
+  const WifiStatus(this.espMode, this.setupMode, this.stage, this.ip, this.ssid);
+  final int espMode;
+  final bool setupMode;
+
+  /// 0 - сеть не задана, 1 - подключение, 2 - подключено, 3 - неверный пароль, 4 - сеть не найдена
+  final int stage;
+  final String ip;
+  final String ssid;
+
+  static WifiStatus? parse(String reply) {
+    final m = RegExp(r'^WIFI_STATUS (\d+) ([01]) (\d+) (\S+) ?(.*)$').firstMatch(reply.trim());
+    if (m == null) return null;
+    return WifiStatus(int.parse(m.group(1)!), m.group(2) == '1', int.parse(m.group(3)!), m.group(4)!, m.group(5) ?? '');
+  }
+}
+
 /// Построители команд
 class Cmd {
   static const get = 'GET';
@@ -152,6 +188,13 @@ class Cmd {
   static String cloudSet(String url, String token) => 'CLOUD_SET $url $token';
   static const cloudOff = 'CLOUD_OFF';
   static const cloudGet = 'CLOUD_GET';
+  static const wifiScan = 'WIFI_SCAN';
+  static String wifiItem(int i) => 'WIFI_ITEM $i';
+  static String wifiSet(String ssid, String password) => 'WIFI_SET $ssid\t$password';
+  static const wifiStatus = 'WIFI_STATUS';
+  static const factoryReset = 'FACTORY_RESET';
+  static String runningText(String text) => 'TXT-$text';
+  static String randomInCycle(bool on) => 'TXT-random=${on ? 'on' : 'off'}';
   static const randomSettings = 'RND_1';
   static const defaultSettings = 'RND_0';
 }

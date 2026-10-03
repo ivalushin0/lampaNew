@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/lamp_client.dart';
-import 'ui/connect_screen.dart';
 import 'ui/home_shell.dart';
 import 'ui/lamp_scope.dart';
+import 'ui/onboarding_screen.dart';
 import 'ui/password_screen.dart';
+import 'ui/wifi_setup_screen.dart';
 import 'ui/theme.dart';
 
 void main() {
@@ -62,9 +63,10 @@ class _LampAppState extends State<LampApp> {
                 duration: const Duration(milliseconds: 450),
                 switchInCurve: Curves.easeOutBack,
                 child: switch (c.status) {
-                  LampStatus.disconnected => const ConnectScreen(key: ValueKey('connect')),
+                  _ when c.wizard => const WifiSetupScreen(key: ValueKey('wizard')),
+                  LampStatus.disconnected => const OnboardingScreen(key: ValueKey('onboarding')),
                   LampStatus.needPassword => const PasswordScreen(key: ValueKey('password')),
-                  _ when c.host == null => const ConnectScreen(key: ValueKey('connect')),
+                  _ when c.host == null => const OnboardingScreen(key: ValueKey('onboarding')),
                   _ => const HomeShell(key: ValueKey('home')),
                 },
               ),

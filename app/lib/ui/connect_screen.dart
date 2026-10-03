@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/lamp_client.dart';
 import '../core/transport.dart';
 import '../core/transport_factory.dart';
-import '../preview/effect_preview.dart';
 import 'lamp_scope.dart';
 
 /// Первый экран: поиск лампы в сети, ручной ввод адреса или демо-режим.
@@ -37,21 +36,25 @@ class _ConnectScreenState extends State<ConnectScreen> {
     }
   }
 
+  /// Подключиться и закрыть этот экран, если лампа ответила (главный экран откроется сам).
+  Future<void> _go(String host) async {
+    final client = LampScope.read(context);
+    await client.connect(host);
+    if (mounted && client.status != LampStatus.offline) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final client = LampScope.of(context);
     return Scaffold(
+      appBar: AppBar(title: const Text('Лампа в моём Wi-Fi')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: [
-            const Center(child: SizedBox(width: 220, child: EffectPreview(effect: 89, scale: 70, speed: 0.4))),
-            const SizedBox(height: 16),
-            Text('Подключите лампу', style: t.textTheme.headlineLarge, textAlign: TextAlign.center),
-            const SizedBox(height: 8),
             Text(
-              'Телефон и лампа должны быть в одной сети Wi-Fi. Если лампа работает точкой доступа, подключитесь к сети «LedLamp» и используйте адрес 192.168.4.1.',
+              'Телефон и лампа должны быть в одной сети Wi-Fi. Адрес лампы можно узнать 5 нажатиями её кнопки: она покажет его бегущей строкой.',
               style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
@@ -94,7 +97,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       title: Text(l.name, style: t.textTheme.titleMedium),
                       subtitle: Text(l.host),
                       trailing: const Icon(Icons.arrow_forward_rounded),
-                      onTap: () => client.connect(l.host),
+                      onTap: () => _go(l.host),
                     ),
                   ),
                 ),
@@ -103,11 +106,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 controller: _ip,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: const InputDecoration(labelText: 'IP-адрес лампы', hintText: '192.168.1.50', prefixIcon: Icon(Icons.lan_rounded)),
-                onSubmitted: (v) => client.connect(v.trim()),
+                onSubmitted: (v) => _go(v.trim()),
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: client.status == LampStatus.connecting ? null : () => client.connect(_ip.text.trim()),
+                onPressed: client.status == LampStatus.connecting ? null : () => _go(_ip.text.trim()),
                 icon: client.status == LampStatus.connecting
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.link_rounded),
@@ -119,12 +122,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 style: t.textTheme.bodyMedium,
                 textAlign: TextAlign.center,
               ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => client.connect(LampClient.demoHost),
-              icon: const Icon(Icons.auto_awesome_rounded),
-              label: const Text('Демо без лампы'),
-            ),
           ],
         ),
       ),
