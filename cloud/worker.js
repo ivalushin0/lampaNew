@@ -260,8 +260,11 @@ export class LampHub {
     // для журнала облака (workflow «Журнал облака»): что прислал Google, без токенов
     console.log('google', input.intent, JSON.stringify(input.payload || {}));
     switch (input.intent) {
-      case 'action.devices.SYNC':
-        return json({ requestId, payload: { agentUserId: 'lamp-owner', devices: [syncDevice()] } });
+      case 'action.devices.SYNC': {
+        const sync = { requestId, payload: { agentUserId: 'lamp-owner', devices: [syncDevice()] } };
+        console.log('sync', 'эффектов:', sync.payload.devices[0].attributes.availableModes[0].settings.length, 'байт:', JSON.stringify(sync).length);
+        return json(sync);
+      }
       case 'action.devices.QUERY':
         return json({ requestId, payload: { devices: { [DEVICE_ID]: await this.queryState() } } });
       case 'action.devices.EXECUTE':
