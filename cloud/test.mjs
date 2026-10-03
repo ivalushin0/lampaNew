@@ -4,13 +4,15 @@ import worker, { LampHub, parseCurr } from './worker.js';
 
 class Storage {
   m = new Map();
+  puts = [];
   async get(k) { return structuredClone(this.m.get(k)); }
-  async put(k, v) { this.m.set(k, structuredClone(v)); }
+  async put(k, v) { this.puts.push(k); this.m.set(k, structuredClone(v)); }
   async delete(k) { this.m.delete(k); }
   async list() { return new Map(this.m); }
 }
 const env = { LAMP_TOKEN: 'lamp-secret', LINK_PASSWORD: 'link-pass', GOOGLE_CLIENT_ID: 'gid', GOOGLE_CLIENT_SECRET: 'gsecret' };
-const hub = new LampHub({ storage: new Storage() }, env);
+const storage = new Storage();
+const hub = new LampHub({ storage }, env);
 env.HUB = { idFromName: () => 'main', get: () => hub };
 const B = 'https://lamp.example.workers.dev';
 const call = (path, init) => worker.fetch(new Request(B + path, init), env);
@@ -81,6 +83,29 @@ assert.equal(q.payload.devices.lamp1.brightness, 50);
 // очередь очищается после выдачи
 r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 1 128 200 67 1 1 1 0 1 21:00:00' });
 assert.equal(await r.text(), '');
+
+// одинаковые опросы не тратят записи хранилища: состояние пишется при изменении, время связи - раз в минуту
+storage.puts.length = 0;
+for (let i = 0; i < 5; i++) {
+  r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 1 128 200 67 1 1 1 0 1 21:00:00' });
+  assert.equal(r.status, 200);
+}
+assert.deepEqual(storage.puts, []);
+r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 1 128 200 67 0 1 1 0 1 21:00:01' });
+assert.deepEqual(storage.puts, ['state']); // лампу выключили кнопкой - записано
+q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
+assert.equal(q.payload.devices.lamp1.online, true);
+assert.equal(q.payload.devices.lamp1.on, false);
+
+// в Google Home видны все эффекты приложения, названия не повторяются
+{
+  const sync = await google('action.devices.SYNC');
+  const settings = sync.payload.devices[0].attributes.availableModes[0].settings;
+  assert.equal(settings.length, 91);
+  const names = settings.flatMap((x) => x.setting_values.find((v) => v.lang === 'ru').setting_synonym);
+  assert.equal(new Set(names).size, names.length);
+  assert.equal(settings.find((x) => x.setting_values[0].setting_synonym.includes('лава')).setting_name, 'e5');
+}
 
 await google('action.devices.DISCONNECT');
 assert.equal((await call('/fulfillment', { method: 'POST', headers: { authorization: 'Bearer ' + tok.access_token }, body: '{}' })).status, 401);
