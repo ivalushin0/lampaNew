@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -416,6 +417,28 @@ class LampClient extends ChangeNotifier {
   }
 
   Future<void> randomSettings() => _send(Cmd.randomSettings);
+
+  final _random = math.Random();
+
+  /// «Случайно»: другой эффект из списка и случайные, но удачные настройки для него.
+  Future<void> randomEffect() async {
+    final current = state?.effect;
+    final choices = [for (final e in effectCatalog) if (!e.isUtility && e.id != current) e];
+    if (choices.isEmpty) return;
+    final e = choices[_random.nextInt(choices.length)];
+    await selectEffect(e.id);
+    if (e.id >= 85) {
+      // у мягких эффектов (85-90) в прошивке нет своих случайных настроек: RND_1 осталась бы невыполненной
+      // и сработала бы на следующем выбранном эффекте - выбираем сами в пределах эффекта
+      await _send(Cmd.speed(e.speedMin + _random.nextInt(e.speedMax - e.speedMin + 1)));
+      await _send(Cmd.scale(e.scaleMin + _random.nextInt(e.scaleMax - e.scaleMin + 1)));
+    } else {
+      // прошивка подбирает удачные настройки сама, но на RND_1 не отвечает: не ждём ответа, затем читаем состояние
+      await _transport?.request(Cmd.randomSettings, expect: 'CURR', timeout: const Duration(milliseconds: 150));
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await _send(Cmd.get, expect: 'CURR');
+    }
+  }
   Future<void> defaultSettings() => _send(Cmd.defaultSettings);
 
   Future<void> setAlarm(int day, {bool? enabled, int? minutes}) async {

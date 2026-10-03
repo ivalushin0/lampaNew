@@ -157,15 +157,23 @@ class _LampPainter extends CustomPainter {
       bottomLeft: Radius.circular(w * 0.06),
       bottomRight: Radius.circular(w * 0.06),
     );
-    final vis = on ? 0.55 + 0.45 * brightness.clamp(0.0, 1.0) : 0.0;
     final avg = renderer.average;
+    // глаз (и камера) привыкают к светящейся лампе: тёмный в целом эффект на ней выглядит ярче, чем его значения
+    final exposure = (0.45 / math.max(0.01, math.max(avg.r, math.max(avg.g, avg.b)))).clamp(1.0, 3.0);
+    // яркость лампы - после гаммы, на готовом цвете: так 1 % заметно тусклее 100 % (до гаммы разница сжималась)
+    final level = math.sqrt(brightness.clamp(0.0, 1.0));
+    final dim = on ? 0.5 + 0.5 * level : 0.0;
+    final vis = on ? exposure : 0.0;
+    // на большой яркости свет «пересвечивает» к белому, как у настоящей яркой лампы
+    final bloom = on ? math.pow(((level - 0.4) / 0.6).clamp(0.0, 1.0), 1.3).toDouble() * 0.85 : 0.0;
 
     if (glow && on) {
+      // ореол растёт с яркостью: на минимуме почти не виден, на максимуме лампа светит вокруг
       canvas.drawRRect(
-        tubeShape.inflate(w * 0.02),
+        tubeShape.inflate(w * (0.04 + 0.1 * level)),
         Paint()
-          ..color = avg.withValues(alpha: 0.7 * vis)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.16),
+          ..color = _shown(avg, 1).withValues(alpha: (0.3 + 0.65 * level).clamp(0.0, 1.0))
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * (0.12 + 0.3 * level)),
       );
     }
 
@@ -175,14 +183,16 @@ class _LampPainter extends CustomPainter {
     canvas.drawRect(tube, Paint()..color = on ? const Color(0xFF15131B) : const Color(0xFFC9C5D1));
 
     if (on) {
+      // плафон рассеивает свет всех диодов, и задних тоже: всё стекло подсвечено средним цветом
+      canvas.drawRect(tube, Paint()..color = _shown(avg, vis * 0.65, dim));
       const n = EffectRenderer.size;
       final rowH = tube.height / n;
       final cx = tube.center.dx;
       final r = w / 2;
-      final sigma = w * 0.07; // матовый плафон сильно размывает светодиоды
-      canvas.saveLayer(tube.inflate(sigma * 2), Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma * 0.8));
-      final paint = Paint();
-      for (var x = 0; x < n; x++) {
+      final sigma = w * 0.15; // над матрицей рассеиватель, затем матовый плафон: свет диодов сильно расплывается
+      void leds(double k, double d) {
+        final paint = Paint();
+        for (var x = 0; x < n; x++) {
         // столбец на окружности; столбец 8 смотрит на зрителя
         final a0 = (x - 8) / n * 2 * math.pi;
         final a1 = (x - 7) / n * 2 * math.pi;
@@ -191,28 +201,38 @@ class _LampPainter extends CustomPainter {
         if (depth <= 0) continue; // задняя сторона цилиндра не видна
         final x0 = cx + math.sin(a0) * r;
         final x1 = cx + math.sin(a1) * r;
-        final shade = math.pow(depth, 0.6).toDouble();
+        final shade = 0.8 + 0.2 * depth; // матовое стекло светится почти одинаково до самого края
         for (var y = 0; y < n; y++) {
-          final c = renderer.colorAt(y * n + x);
-          final k = vis * shade;
-          paint.color = Color.fromARGB(255, (c.r * 255 * k).round(), (c.g * 255 * k).round(), (c.b * 255 * k).round());
+          paint.color = _shown(renderer.colorAt(y * n + x), k * shade, d);
           canvas.drawRect(Rect.fromLTRB(math.min(x0, x1) - 0.5, tube.top + y * rowH - 0.5, math.max(x0, x1) + 0.5, tube.top + (y + 1) * rowH + 0.5), paint);
         }
+        }
       }
+
+      final blur = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma * 1.3);
+      canvas.saveLayer(tube.inflate(sigma * 2), Paint()..imageFilter = blur);
+      leds(vis, dim);
       canvas.restore();
+      if (bloom > 0) {
+        canvas.saveLayer(tube.inflate(sigma * 2), Paint()
+          ..imageFilter = blur
+          ..blendMode = BlendMode.plus);
+        leds(vis, bloom);
+        canvas.restore();
+      }
     }
 
-    // матовое стекло: светлая дымка и затемнение к краям цилиндра
+    // матовое стекло: светлая дымка и лёгкое затемнение к краям цилиндра
     canvas.drawRect(
       tube,
       Paint()
         ..shader = LinearGradient(
           colors: [
-            Colors.black.withValues(alpha: on ? 0.5 : 0.45),
+            Colors.black.withValues(alpha: on ? 0.2 : 0.45),
             Colors.white.withValues(alpha: on ? 0.06 : 0.1),
             Colors.white.withValues(alpha: on ? 0.1 : 0.3),
             Colors.white.withValues(alpha: on ? 0.06 : 0.1),
-            Colors.black.withValues(alpha: on ? 0.5 : 0.45),
+            Colors.black.withValues(alpha: on ? 0.2 : 0.45),
           ],
           stops: const [0, 0.22, 0.42, 0.7, 1],
         ).createShader(tube),
@@ -228,11 +248,23 @@ class _LampPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            avg.withValues(alpha: on ? 0.45 * vis : 0),
+            _shown(avg, 1).withValues(alpha: on ? (0.15 + 0.5 * level).clamp(0.0, 1.0) : 0),
             Colors.transparent,
           ],
         ).createShader(base.outerRect),
     );
+  }
+
+  /// Значения светодиодов - линейная яркость (ШИМ), а экран ждёт sRGB: без гаммы тусклый фон эффекта
+  /// выглядел бы почти чёрным, хотя на лампе он заметно светится. Гамма применяется к яркости цвета целиком,
+  /// а соотношение каналов сохраняется: поканальная гамма уводила красные эффекты в оранжевый и жёлтый
+  /// (сверено с камерой на «Цвете», «Свече» и «Огне»).
+  static Color _shown(Color c, double k, [double dim = 1]) {
+    final m = math.max(c.r, math.max(c.g, c.b)) * k;
+    if (m <= 0) return const Color(0xFF000000);
+    final f = math.pow(m.clamp(0.0, 1.0), 1 / 2.2) / m * k * dim;
+    int ch(double v) => (v * f * 255).round().clamp(0, 255);
+    return Color.fromARGB(255, ch(c.r), ch(c.g), ch(c.b));
   }
 
   @override
