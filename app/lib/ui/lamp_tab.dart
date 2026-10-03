@@ -86,6 +86,26 @@ class LampTab extends StatelessWidget {
       bottom: false,
       child: LayoutBuilder(
         builder: (context, box) {
+          // телефон лежит горизонтально: лампа слева, управление справа
+          if (box.maxWidth > box.maxHeight && box.maxWidth >= 600) {
+            return Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: _Dim(off: offline, child: lamp)),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: _Dim(off: offline, child: controls),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
           // на очень низком экране - прокрутка и лампа фиксированной высоты
           if (box.maxHeight < 620) {
             return ListView(

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamp_app/core/lamp_client.dart';
 import 'package:lamp_app/main.dart';
+import 'package:lamp_app/preview/effect_preview.dart';
+import 'package:lamp_app/ui/lamp_tab.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -80,5 +82,22 @@ void main() {
 
     client.disconnect();
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('горизонтально: лампа слева, управление справа', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(915, 412));
+    final client = LampClient();
+    await tester.pumpWidget(LampApp(client: client, autoConnect: false));
+    await tester.runAsync(() => client.connect(LampClient.demoHost));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100)); // переход с приветствия на главный экран
+    }
+    final lamp = tester.getCenter(find.descendant(of: find.byType(LampTab), matching: find.byType(EffectPreview)));
+    final slider = tester.getCenter(find.text('Яркость'));
+    expect(lamp.dx, lessThan(915 / 2));
+    expect(slider.dx, greaterThan(lamp.dx));
+    expect(tester.takeException(), isNull); // ничего не вылезло за край
+    client.disconnect();
   });
 }
