@@ -171,7 +171,8 @@ class _LampPainter extends CustomPainter {
 
     canvas.save();
     canvas.clipRRect(tubeShape);
-    canvas.drawRect(tube, Paint()..color = const Color(0xFF0D0B12));
+    // выключенная лампа - молочное матовое стекло, как настоящий плафон; включённая - тёмная основа под светом диодов
+    canvas.drawRect(tube, Paint()..color = on ? const Color(0xFF15131B) : const Color(0xFFC9C5D1));
 
     if (on) {
       const n = EffectRenderer.size;
@@ -207,11 +208,11 @@ class _LampPainter extends CustomPainter {
       Paint()
         ..shader = LinearGradient(
           colors: [
-            Colors.black.withValues(alpha: 0.5),
-            Colors.white.withValues(alpha: on ? 0.06 : 0.04),
-            Colors.white.withValues(alpha: on ? 0.1 : 0.06),
-            Colors.white.withValues(alpha: on ? 0.06 : 0.04),
-            Colors.black.withValues(alpha: 0.5),
+            Colors.black.withValues(alpha: on ? 0.5 : 0.45),
+            Colors.white.withValues(alpha: on ? 0.06 : 0.1),
+            Colors.white.withValues(alpha: on ? 0.1 : 0.3),
+            Colors.white.withValues(alpha: on ? 0.06 : 0.1),
+            Colors.black.withValues(alpha: on ? 0.5 : 0.45),
           ],
           stops: const [0, 0.22, 0.42, 0.7, 1],
         ).createShader(tube),
