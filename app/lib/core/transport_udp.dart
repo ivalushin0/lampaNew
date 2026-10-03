@@ -69,15 +69,23 @@ class UdpTransport implements LampTransport {
   final _incoming = StreamController<String>.broadcast();
   Future<void> _queue = Future.value();
 
-  Future<RawDatagramSocket> _open() async {
+  /// После close() запросы из очереди не открывают новый сокет, а сразу возвращают null.
+  bool _closed = false;
+
+  Future<RawDatagramSocket?> _open() async {
     final existing = _socket;
     if (existing != null) return existing;
+    if (_closed) return null;
     final s = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+    if (_closed) {
+      s.close(); // транспорт закрыли, пока открывался сокет
+      return null;
+    }
     s.listen((e) {
       if (e != RawSocketEvent.read) return;
       Datagram? d;
       while ((d = s.receive()) != null) {
-        _incoming.add(utf8.decode(d!.data, allowMalformed: true).replaceAll('\u0000', '').trim());
+        if (!_incoming.isClosed) _incoming.add(utf8.decode(d!.data, allowMalformed: true).replaceAll('\u0000', '').trim());
       }
     });
     return _socket = s;
@@ -85,6 +93,7 @@ class UdpTransport implements LampTransport {
 
   @override
   Future<String?> request(String command, {String? expect, Duration timeout = const Duration(milliseconds: 900)}) {
+    if (_closed) return Future.value(null);
     // команды выполняются строго по очереди: ответы UDP не несут номера запроса
     final result = _queue.then((_) => _send(command, expect, timeout));
     _queue = result.then((_) {}, onError: (_) {});
@@ -93,8 +102,10 @@ class UdpTransport implements LampTransport {
 
   Future<String?> _send(String command, String? expect, Duration timeout) async {
     final socket = await _open();
+    if (socket == null || _closed) return null;
     final data = utf8.encode(command);
     for (var attempt = 0; attempt < 2; attempt++) {
+      if (_closed) return null;
       final completer = Completer<String?>();
       final sub = _incoming.stream.listen((text) {
         if (!completer.isCompleted && (expect == null || text.startsWith(expect) || text == 'AUTH_REQUIRED')) completer.complete(text);
@@ -109,6 +120,7 @@ class UdpTransport implements LampTransport {
 
   @override
   void close() {
+    _closed = true;
     _socket?.close();
     _socket = null;
     _incoming.close();

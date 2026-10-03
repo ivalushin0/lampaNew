@@ -26,10 +26,32 @@ class LampApp extends StatefulWidget {
 }
 
 class _LampAppState extends State<LampApp> {
+  /// Цвет темы меняется только при смене эффекта или масштаба, а не на каждый ответ лампы (раз в 2 с)
+  /// и не на каждое движение ползунка - иначе всё приложение перестраивалось бы постоянно.
+  late final ValueNotifier<Color> _seed = ValueNotifier(_currentSeed());
+  final Map<(int, Brightness), ThemeData> _themes = {};
+
+  Color _currentSeed() => seedColorFor(widget.client.effect, widget.client.state?.scale ?? 50);
+
+  void _onClient() => _seed.value = _currentSeed();
+
+  ThemeData _theme(Color seed, Brightness b) {
+    if (_themes.length > 64) _themes.clear(); // промежуточные цвета анимации не копим
+    return _themes.putIfAbsent((seed.toARGB32(), b), () => buildTheme(seed, b));
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.client.addListener(_onClient);
     if (widget.autoConnect) _restore();
+  }
+
+  @override
+  void dispose() {
+    widget.client.removeListener(_onClient);
+    _seed.dispose();
+    super.dispose();
   }
 
   Future<void> _restore() async {
@@ -39,40 +61,42 @@ class _LampAppState extends State<LampApp> {
 
   @override
   Widget build(BuildContext context) {
+    final c = widget.client;
     return LampScope(
-      client: widget.client,
-      child: ListenableBuilder(
-        listenable: widget.client,
-        builder: (context, _) {
-          final c = widget.client;
-          final seed = seedColorFor(c.effect, c.state?.scale ?? 50);
-          return TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: seed),
-            duration: const Duration(milliseconds: 700),
-            curve: Curves.easeOutCubic,
-            builder: (context, color, _) => MaterialApp(
-              title: 'Лампа',
-              debugShowCheckedModeBanner: false,
-              locale: const Locale('ru'),
-              supportedLocales: const [Locale('ru')],
-              localizationsDelegates: GlobalMaterialLocalizations.delegates,
-              theme: buildTheme(color ?? seed, Brightness.light),
-              darkTheme: buildTheme(color ?? seed, Brightness.dark),
-              themeMode: ThemeMode.dark,
-              home: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 450),
-                switchInCurve: Curves.easeOutBack,
-                child: switch (c.status) {
-                  _ when c.wizard => const WifiSetupScreen(key: ValueKey('wizard')),
-                  LampStatus.disconnected => const OnboardingScreen(key: ValueKey('onboarding')),
-                  LampStatus.needPassword => const PasswordScreen(key: ValueKey('password')),
-                  _ when c.host == null => const OnboardingScreen(key: ValueKey('onboarding')),
-                  _ => const HomeShell(key: ValueKey('home')),
-                },
-              ),
+      client: c,
+      child: ValueListenableBuilder<Color>(
+        valueListenable: _seed,
+        builder: (context, seed, _) => TweenAnimationBuilder<Color?>(
+          tween: ColorTween(end: seed),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutCubic,
+          builder: (context, color, home) => MaterialApp(
+            title: 'Лампа',
+            debugShowCheckedModeBanner: false,
+            locale: const Locale('ru'),
+            supportedLocales: const [Locale('ru')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: _theme(color ?? seed, Brightness.light),
+            darkTheme: _theme(color ?? seed, Brightness.dark),
+            themeMode: ThemeMode.dark,
+            home: home,
+          ),
+          // экран выбирается отдельно: смена состояния лампы не пересобирает MaterialApp и тему
+          child: ListenableBuilder(
+            listenable: c,
+            builder: (context, _) => AnimatedSwitcher(
+              duration: const Duration(milliseconds: 450),
+              switchInCurve: Curves.easeOutBack,
+              child: switch (c.status) {
+                _ when c.wizard => const WifiSetupScreen(key: ValueKey('wizard')),
+                LampStatus.disconnected => const OnboardingScreen(key: ValueKey('onboarding')),
+                LampStatus.needPassword => const PasswordScreen(key: ValueKey('password')),
+                _ when c.host == null => const OnboardingScreen(key: ValueKey('onboarding')),
+                _ => const HomeShell(key: ValueKey('home')),
+              },
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

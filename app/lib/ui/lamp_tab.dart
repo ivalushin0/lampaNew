@@ -19,6 +19,7 @@ class LampTab extends StatelessWidget {
     final s = client.state;
     final e = client.effect;
     final on = s?.on ?? false;
+    final offline = client.status == LampStatus.offline;
     final speedNorm = s == null ? 0.5 : ((s.speed - e.speedMin) / (e.speedMax - e.speedMin).clamp(1, 255)).clamp(0.0, 1.0);
 
     final lamp = _LampButton(
@@ -85,25 +86,59 @@ class LampTab extends StatelessWidget {
       bottom: false,
       child: LayoutBuilder(
         builder: (context, box) {
+          // телефон лежит горизонтально: лампа слева, управление справа
+          if (box.maxWidth > box.maxHeight && box.maxWidth >= 600) {
+            return Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 0, 16), child: _Dim(off: offline, child: lamp)),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: _Dim(off: offline, child: controls),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          }
           // на очень низком экране - прокрутка и лампа фиксированной высоты
           if (box.maxHeight < 620) {
             return ListView(
               padding: const EdgeInsets.only(top: 8),
-              children: [SizedBox(height: 240, child: lamp), controls],
+              children: [SizedBox(height: 240, child: _Dim(off: offline, child: lamp)), _Dim(off: offline, child: controls)],
             );
           }
           return Column(
             children: [
               Expanded(
-                child: Padding(padding: const EdgeInsets.fromLTRB(0, 16, 0, 8), child: lamp),
+                child: Padding(padding: const EdgeInsets.fromLTRB(0, 16, 0, 8), child: _Dim(off: offline, child: lamp)),
               ),
-              controls,
+              _Dim(off: offline, child: controls),
             ],
           );
         },
       ),
     );
   }
+}
+
+/// Пока нет связи с лампой, управление приглушено и не нажимается (баннер сверху объясняет почему).
+class _Dim extends StatelessWidget {
+  const _Dim({required this.off, required this.child});
+
+  final bool off;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        ignoring: off,
+        child: AnimatedOpacity(opacity: off ? 0.38 : 1, duration: const Duration(milliseconds: 300), child: child),
+      );
 }
 
 /// Лампа-кнопка: нажатие включает и выключает. Под выключенной лампой - подсказка.
