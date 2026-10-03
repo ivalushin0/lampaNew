@@ -730,6 +730,10 @@ void processInputBuffer(char *inputBuffer, char *outputBuffer, bool generateOutp
     {
       wifiCommand(inputBuffer);
     }
+    else if (!strncmp_P(inputBuffer, PSTR("FWUPD_BEGIN"), 11)) // обновление прошивки из приложения, см. fwupdate.ino
+    {
+      fwCommand(inputBuffer);
+    }
     else if (!strncmp_P(inputBuffer, PSTR("VER"), 3)) // версия прошивки для приложения
     {
       strcpy_P(inputBuffer, PSTR("VER " FIRMWARE_VERSION));

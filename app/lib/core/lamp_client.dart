@@ -390,6 +390,26 @@ class LampClient extends ChangeNotifier {
   Future<void> setRunningText(String text) => _send(Cmd.runningText(text));
   Future<void> setRandomInCycle(bool on) => _send(Cmd.randomInCycle(on));
 
+  // ---------------------------------------------------------------- обновление прошивки
+
+  /// Отправить лампе новую прошивку. Возвращает текст ошибки или null; после успеха лампа перезагрузится.
+  Future<String?> updateFirmware(List<int> bytes, String md5hex, void Function(double) onProgress) async {
+    final h = host;
+    if (h == null || isDemo) return 'В демо-режиме прошивку не обновить';
+    final r = await _send('FWUPD_BEGIN $md5hex', expect: 'FWUPD_', timeout: const Duration(seconds: 2));
+    if (r == null) return 'Лампа не ответила. Обновление из приложения есть только в новой прошивке - первый раз прошейте по проводу';
+    final m = RegExp(r'^FWUPD_READY (\d+) (\w+)').firstMatch(r);
+    if (m == null) return 'Лампа отказала: $r';
+    _poll?.cancel(); // пока идёт прошивка, лампа не отвечает на запросы состояния
+    try {
+      final res = await uploadFirmware(h, int.parse(m.group(1)!), m.group(2)!, bytes, onProgress);
+      if (res != 'OK') return 'Не удалось: $res';
+      return null;
+    } catch (e) {
+      return 'Связь прервалась: $e';
+    }
+  }
+
   // ---------------------------------------------------------------- Google Home
 
   /// Состояние облака на лампе; null - лампа не ответила (прошивка без поддержки облака).
