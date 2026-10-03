@@ -1,5 +1,6 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lamp_app/core/effect_catalog.dart';
 import 'package:lamp_app/core/lamp_client.dart';
 import 'package:lamp_app/core/transport.dart';
 import 'package:lamp_app/core/transport_demo.dart';
@@ -89,5 +90,33 @@ void main() {
     t.close();
     expect(await queued, isNull);
     expect(await t.request('GET'), isNull);
+  });
+
+  test('«Случайно»: другой эффект и случайные настройки к нему', () {
+    fakeAsync((async) {
+      final lamp = DemoTransport();
+      final c = LampClient();
+      c.connect('10.0.0.5', transport: lamp);
+      async.elapse(const Duration(seconds: 1));
+      for (var i = 0; i < 10; i++) {
+        final before = c.state!.effect;
+        lamp.sent.clear();
+        c.randomEffect();
+        async.elapse(const Duration(seconds: 2));
+        final now = lamp.effect;
+        expect(now, isNot(before));
+        expect(now, lessThan(91)); // часы и бегущая строка не выбираются
+        expect(c.state!.effect, now);
+        if (now >= 85) {
+          final e = effectCatalog[now];
+          final spd = int.parse(lamp.sent.firstWhere((s) => s.startsWith('SPD')).substring(3));
+          expect(spd, inInclusiveRange(e.speedMin, e.speedMax));
+          expect(lamp.sent.any((s) => s.startsWith('RND_')), isFalse); // у мягких эффектов RND_1 не работает
+        } else {
+          expect(lamp.sent, contains('RND_1'));
+        }
+      }
+      c.dispose();
+    });
   });
 }

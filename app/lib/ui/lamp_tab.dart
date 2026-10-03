@@ -63,7 +63,7 @@ class LampTab extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             FilledButton.tonalIcon(
-              onPressed: s == null ? null : client.randomSettings,
+              onPressed: s == null ? null : client.randomEffect,
               icon: const Icon(Icons.casino_rounded),
               label: const Text('Случайно'),
             ),
