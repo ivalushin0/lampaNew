@@ -98,6 +98,8 @@ void main() {
       final c = LampClient();
       c.connect('10.0.0.5', transport: lamp);
       async.elapse(const Duration(seconds: 1));
+      c.setBrightness(77);
+      async.elapse(const Duration(seconds: 1));
       for (var i = 0; i < 10; i++) {
         final before = c.state!.effect;
         lamp.sent.clear();
@@ -106,6 +108,8 @@ void main() {
         final now = lamp.effect;
         expect(now, isNot(before));
         expect(now, lessThan(91)); // часы и бегущая строка не выбираются
+        expect(lamp.brightness[now], 77); // яркость, выставленная хозяином, сохраняется
+        expect(c.state!.brightness, 77);
         expect(c.state!.effect, now);
         if (now >= 85) {
           final e = effectCatalog[now];

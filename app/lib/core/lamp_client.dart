@@ -426,7 +426,13 @@ class LampClient extends ChangeNotifier {
     final choices = [for (final e in effectCatalog) if (!e.isUtility && e.id != current) e];
     if (choices.isEmpty) return;
     final e = choices[_random.nextInt(choices.length)];
+    final brightness = state?.brightness;
     await selectEffect(e.id);
+    // у каждого эффекта в лампе своя яркость: возвращаем ту, что выставил хозяин - «Случайно» её не меняет
+    if (brightness != null) {
+      state = state?.copyWith(brightness: brightness);
+      await _send(Cmd.brightness(brightness));
+    }
     if (e.id >= 85) {
       // у мягких эффектов (85-90) в прошивке нет своих случайных настроек: RND_1 осталась бы невыполненной
       // и сработала бы на следующем выбранном эффекте - выбираем сами в пределах эффекта

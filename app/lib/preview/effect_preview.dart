@@ -157,9 +157,11 @@ class _LampPainter extends CustomPainter {
       bottomLeft: Radius.circular(w * 0.06),
       bottomRight: Radius.circular(w * 0.06),
     );
-    final avg = renderer.average;
+    // кадр записи берётся готовым из кэша: считается один раз, дальше анимация - это показ готовых картинок
+    final frame = on ? _frame() : null;
+    final avg = frame?.avg ?? const Color(0xFF000000);
     // глаз (и камера) привыкают к светящейся лампе: тёмный в целом эффект на ней выглядит ярче, чем его значения
-    final exposure = (0.45 / math.max(0.01, math.max(avg.r, math.max(avg.g, avg.b)))).clamp(1.0, 3.0);
+    final exposure = frame?.exposure ?? 1.0;
     // яркость лампы - после гаммы, на готовом цвете: так 1 % заметно тусклее 100 % (до гаммы разница сжималась)
     final level = math.sqrt(brightness.clamp(0.0, 1.0));
     final dim = on ? 0.5 + 0.5 * level : 0.0;
@@ -188,16 +190,20 @@ class _LampPainter extends CustomPainter {
       // Свет диодов рисуется маленькой картинкой (столбцы видимой половины цилиндра x 16 строк), размытой
       // прямо в памяти и растянутой на плафон с плавным сглаживанием. Раньше каждый кадр размывался огромным
       // размытием на весь плафон - приложение подтормаживало, особенно в каталоге с десятком превью.
-      final img = _ledImage(vis, dim);
+      // яркость накладывается на готовую картинку фильтром, без пересчёта кадра
+      final img = frame!.image;
       final src = Rect.fromLTWH(0, 0, _cols.toDouble(), EffectRenderer.size.toDouble());
-      final paint = Paint()..filterQuality = FilterQuality.high;
-      canvas.drawImageRect(img, src, tube, paint);
+      final d = (dim * 255).round();
+      canvas.drawImageRect(img, src, tube, Paint()
+        ..filterQuality = FilterQuality.high
+        ..colorFilter = ColorFilter.mode(Color.fromARGB(255, d, d, d), BlendMode.modulate));
       if (bloom > 0) {
-        canvas.drawImageRect(img, src, tube, paint
+        canvas.drawImageRect(img, src, tube, Paint()
+          ..filterQuality = FilterQuality.high
           ..blendMode = BlendMode.plus
           ..color = Color.fromRGBO(255, 255, 255, bloom.clamp(0.0, 1.0)));
       }
-      img.dispose();
+      if (renderer is! RecordedPlayer) img.dispose(); // упрощённый эффект не кэшируется
     }
 
     // матовое стекло: светлая дымка и лёгкое затемнение к краям цилиндра
@@ -231,6 +237,28 @@ class _LampPainter extends CustomPainter {
           ],
         ).createShader(base.outerRect),
     );
+  }
+
+  /// Готовые кадры записанных эффектов: эффект, масштаб и номер кадра -> картинка света и средний цвет.
+  static final _cache = <String, _Frame>{};
+  static const _cacheMax = 3000; // ~6 МБ: картинка кадра 32x16
+
+  _Frame _frame() {
+    final src = renderer;
+    if (src is! RecordedPlayer) return _bake(src.average);
+    final key = '${src.effect}|${src.scale}|${src.frame}';
+    final hit = _cache.remove(key);
+    if (hit != null) return _cache[key] = hit; // в конец: давно не нужные кадры вытесняются первыми
+    final f = _bake(src.average);
+    _cache[key] = f;
+    if (_cache.length > _cacheMax) _cache.remove(_cache.keys.first)?.image.dispose();
+    return f;
+  }
+
+  _Frame _bake(Color avg) {
+    // глаз (и камера) привыкают к светящейся лампе: тёмный в целом эффект на ней выглядит ярче, чем его значения
+    final exposure = (0.45 / math.max(0.01, math.max(avg.r, math.max(avg.g, avg.b)))).clamp(1.0, 3.0);
+    return _Frame(_ledImage(exposure, 1), avg, exposure);
   }
 
   /// Столбцов в картинке света: видимая половина цилиндра (8 столбцов матрицы) с запасом на плавность.
@@ -307,4 +335,12 @@ class _LampPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LampPainter old) => old.brightness != brightness || old.on != on || old.renderer != renderer;
+}
+
+/// Готовый кадр превью: свет видимой половины цилиндра, средний цвет и «экспозиция» кадра.
+class _Frame {
+  _Frame(this.image, this.avg, this.exposure);
+  final ui.Image image;
+  final Color avg;
+  final double exposure;
 }

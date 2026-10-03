@@ -67,6 +67,9 @@ class RecordedPlayer implements FrameSource {
 
   int get _frameCount => data.length ~/ (_px * 3);
 
+  /// Номер текущего кадра записи - по нему превью берёт готовую картинку из кэша.
+  int get frame => _frame;
+
   List<int> get _def => effect < index.defaults.length ? index.defaults[effect] : const [128, 128, 50];
 
   /// Во сколько раз эффект на лампе идёт быстрее записи. Для эффектов от «Матрицы» (38) скорость в прошивке -
