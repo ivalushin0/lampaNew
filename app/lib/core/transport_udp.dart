@@ -9,6 +9,35 @@ LampTransport createUdpTransport(String host) => UdpTransport(host);
 
 bool get udpSupported => true;
 
+/// Отправляет файл прошивки лампе (fwupdate.ino): multipart POST с прогрессом. Возвращает ответ лампы ("OK" или "ERROR ...").
+Future<String> uploadFirmware(String host, int port, String key, List<int> bytes, void Function(double) onProgress) async {
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+  try {
+    final uri = Uri.http('$host:$port', '/update', {'key': key, 'size': '${bytes.length}'});
+    final req = await client.postUrl(uri);
+    const boundary = 'lampFirmwareBoundary7MA4YWxk';
+    final head = utf8.encode(
+      '--$boundary\r\nContent-Disposition: form-data; name="firmware"; filename="lamp.bin"\r\n'
+      'Content-Type: application/octet-stream\r\n\r\n',
+    );
+    final tail = utf8.encode('\r\n--$boundary--\r\n');
+    req.headers.set(HttpHeaders.contentTypeHeader, 'multipart/form-data; boundary=$boundary');
+    req.contentLength = head.length + bytes.length + tail.length;
+    req.add(head);
+    const chunk = 4096;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      req.add(bytes.sublist(i, i + chunk > bytes.length ? bytes.length : i + chunk));
+      await req.flush();
+      onProgress((i + chunk).clamp(0, bytes.length) / bytes.length);
+    }
+    req.add(tail);
+    final res = await req.close().timeout(const Duration(seconds: 60));
+    return (await res.transform(utf8.decoder).join()).trim();
+  } finally {
+    client.close(force: true);
+  }
+}
+
 /// Ищет лампы широковещательным запросом DISCOVER (лампа отвечает "IP a.b.c.d:порт[:имя]", только в режиме клиента Wi-Fi).
 Future<List<DiscoveredLamp>> discoverLamps({Duration wait = const Duration(milliseconds: 1800)}) async {
   final socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);

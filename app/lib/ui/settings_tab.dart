@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'firmware_screen.dart';
 import 'google_home_screen.dart';
 import 'guide_screen.dart';
 import 'lamp_scope.dart';
@@ -91,6 +92,8 @@ class SettingsTab extends StatelessWidget {
               leading: const Icon(Icons.memory_rounded),
               title: const Text('Прошивка лампы'),
               subtitle: Text(client.firmwareVersion ?? 'Старая версия: без пароля, новых эффектов и Google Home'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FirmwareScreen())),
             ),
           ]),
           group('Приложение', [const UpdateTile()]),

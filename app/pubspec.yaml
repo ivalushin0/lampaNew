@@ -25,6 +25,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/firmware/   # прошивка лампы, собирается в GitHub Actions (lamp.bin и firmware.json)
   fonts:
     - family: Manrope
       fonts:

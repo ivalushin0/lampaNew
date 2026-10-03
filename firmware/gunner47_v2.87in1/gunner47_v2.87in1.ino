@@ -574,6 +574,7 @@ void setup()
 void loop()
 {
   parseUDP();
+  fwTick();                                                 // приём прошивки из приложения
   wifiTick();                                               // режим настройки Wi-Fi, отложенные перезагрузки
   #ifdef USE_CLOUD
   cloudTick();                                              // команды Google Home из облака

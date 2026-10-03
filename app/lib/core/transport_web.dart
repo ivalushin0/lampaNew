@@ -6,3 +6,6 @@ LampTransport createUdpTransport(String host) => throw UnsupportedError('UDP н�
 bool get udpSupported => false;
 
 Future<List<DiscoveredLamp>> discoverLamps({Duration wait = const Duration(milliseconds: 1800)}) async => [];
+
+Future<String> uploadFirmware(String host, int port, String key, List<int> bytes, void Function(double) onProgress) async =>
+    'ERROR в браузере обновление прошивки недоступно';
