@@ -105,6 +105,14 @@ assert.equal(q.payload.devices.lamp1.on, false);
   const names = settings.flatMap((x) => x.setting_values.find((v) => v.lang === 'ru').setting_synonym);
   assert.equal(new Set(names).size, names.length);
   assert.equal(settings.find((x) => x.setting_values[0].setting_synonym.includes('лава')).setting_name, 'e5');
+  // у каждого эффекта есть английское название, русские произносимы (без цифр, латиницы, знаков), повторов нет
+  for (const x of settings) {
+    const ru = x.setting_values.find((v) => v.lang === 'ru').setting_synonym;
+    assert.ok(x.setting_values.find((v) => v.lang === 'en')?.setting_synonym.length, x.setting_name);
+    for (const n of ru) assert.match(n, /^[а-яё ]+$/, x.setting_name + ': ' + n);
+  }
+  const en = settings.flatMap((x) => x.setting_values.find((v) => v.lang === 'en').setting_synonym);
+  assert.equal(new Set(en).size, en.length);
 }
 
 // оттенки белого из карточки Google Home приходят цветовой температурой
