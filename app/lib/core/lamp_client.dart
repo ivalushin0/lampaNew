@@ -170,6 +170,7 @@ class LampClient extends ChangeNotifier {
         error = 'Связь с лампой потеряна';
         notifyListeners();
       }
+      if (status == LampStatus.offline && _missed % 5 == 0) _reopen();
     } else if (status == LampStatus.offline) {
       status = LampStatus.ready;
       error = null;
@@ -249,8 +250,21 @@ class LampClient extends ChangeNotifier {
   /// Приложение вернулось на экран: телефон мог усыпить сеть, поэтому сбрасываем счётчик пропусков и обновляем всё.
   Future<void> resume() async {
     if (status != LampStatus.ready && status != LampStatus.offline) return;
+    if (status == LampStatus.offline) _reopen();
     _missed = 0;
     await refresh();
+  }
+
+  /// Новый сокет вместо старого: Android может закрыть сокет свёрнутого приложения или при смене сети,
+  /// и тогда запросы молча пропадают до переподключения.
+  void _reopen() {
+    final h = host;
+    if (h == null || isDemo) return;
+    try {
+      final fresh = _factory(h);
+      _transport?.close();
+      _transport = fresh;
+    } catch (_) {}
   }
 
   void _apply(String reply) {

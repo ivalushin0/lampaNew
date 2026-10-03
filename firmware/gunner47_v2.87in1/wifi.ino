@@ -54,8 +54,11 @@ void wifiSetup()
 {
   WiFi.persistent(true);                                    // имя сети и пароль хранятся во флеше модуля
   WiFi.setAutoReconnect(true);
+  // лампа питается от сети: без экономии энергии. В режиме modem sleep модуль принимал пакеты с опозданием
+  // или терял их - ответы облака не приходили (обрыв через 5 с), UDP-команды отвечали с задержкой до секунды
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
 
-  if (espMode == 0U)                                        // всегда точка доступа
+  if (espMode == 0U)                                       // всегда точка доступа
   {
     WiFi.mode(WIFI_AP);
     wifiStartAP();
