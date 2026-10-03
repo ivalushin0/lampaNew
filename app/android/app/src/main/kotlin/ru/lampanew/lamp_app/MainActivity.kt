@@ -29,7 +29,7 @@ class MainActivity : FlutterActivity() {
                 "connect" -> connect(call.argument<String>("ssid")!!, call.argument<String>("password")!!, result)
                 "bindCurrentWifi" -> result.success(bindCurrentWifi())
                 "release" -> {
-                    release()
+                    releaseLampNetwork()
                     result.success(true)
                 }
                 else -> result.notImplemented()
@@ -43,7 +43,7 @@ class MainActivity : FlutterActivity() {
             result.success(if (bindCurrentWifi()) "bound" else "manual")
             return
         }
-        release()
+        releaseLampNetwork()
         val specifier = WifiNetworkSpecifier.Builder().setSsid(ssid).setWpa2Passphrase(password).build()
         val request = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -83,7 +83,7 @@ class MainActivity : FlutterActivity() {
         return connectivity.bindProcessToNetwork(wifi)
     }
 
-    private fun release() {
+    private fun releaseLampNetwork() {
         connectivity.bindProcessToNetwork(null)
         callback?.let {
             try {
@@ -95,7 +95,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        release()
+        releaseLampNetwork()
         super.onDestroy()
     }
 }
