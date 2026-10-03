@@ -86,6 +86,7 @@
   - кадры берутся из `assets/effects/N.rgb` - их пишет настоящий код прошивки через `firmware/tests/fxhost/run.sh app/assets/effects 15 6`;
   - упрощённый `effect_renderer.dart` - запасной вариант, пока кадры не загрузились.
 - `lib/core/effect_catalog.dart` генерируется `app/tool/gen_catalog.py` из Constants.h. Руками не править.
+- Иконка - адаптивная (передний слой, фон, одноцветный силуэт): рисует `app/tool/draw_icon.py` (нужен Pillow), руками PNG не править.
 - Подпись: постоянный ключ `app/android/app/lamp-release.p12`. Пароль можно переопределить переменной `LAMP_KEYSTORE_PASSWORD`.
 - APK собираются отдельно под каждый процессор (split-per-abi) с обфускацией. Обновления приложения приходят из GitHub Releases `app-v<номер>`.
 

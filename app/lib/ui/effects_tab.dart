@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/effect_catalog.dart';
@@ -19,6 +20,15 @@ class _EffectsTabState extends State<EffectsTab> {
   EffectCategory? _category;
   String _query = '';
 
+  /// Пока список листают, превью стоят на текущем кадре: телефон только двигает готовые картинки.
+  final _scrolling = ValueNotifier<bool>(false);
+
+  @override
+  void dispose() {
+    _scrolling.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -32,7 +42,15 @@ class _EffectsTabState extends State<EffectsTab> {
 
     return SafeArea(
       bottom: false,
-      child: CustomScrollView(
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) {
+          if (n.depth == 0) {
+            if (n is ScrollStartNotification) _scrolling.value = true;
+            if (n is ScrollEndNotification) _scrolling.value = false;
+          }
+          return false;
+        },
+        child: CustomScrollView(
         slivers: [
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
@@ -85,6 +103,7 @@ class _EffectsTabState extends State<EffectsTab> {
               ),
               itemCount: list.length,
               itemBuilder: (context, i) => _EffectCard(
+                scrolling: _scrolling,
                 effect: list[i],
                 selected: list[i].id == current,
                 onTap: () {
@@ -96,14 +115,16 @@ class _EffectsTabState extends State<EffectsTab> {
           ),
         ],
       ),
+      ),
     );
   }
 }
 
 class _EffectCard extends StatelessWidget {
-  const _EffectCard({required this.effect, required this.selected, required this.onTap});
+  const _EffectCard({required this.effect, required this.selected, required this.onTap, required this.scrolling});
 
   final EffectInfo effect;
+  final ValueListenable<bool> scrolling;
   final bool selected;
   final VoidCallback onTap;
 
@@ -128,7 +149,11 @@ class _EffectCard extends StatelessWidget {
             child: Column(
               children: [
                 Expanded(
-                  child: EffectPreview(effect: effect.id, glow: false, fps: 15, scale: effect.scaleIsColor ? 60 : 50),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: scrolling,
+                    builder: (context, moving, child) => TickerMode(enabled: !moving, child: child!),
+                    child: EffectPreview(effect: effect.id, glow: false, fps: 12, scale: effect.scaleIsColor ? 60 : 50),
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
