@@ -185,41 +185,19 @@ class _LampPainter extends CustomPainter {
     if (on) {
       // плафон рассеивает свет всех диодов, и задних тоже: всё стекло подсвечено средним цветом
       canvas.drawRect(tube, Paint()..color = _shown(avg, vis * 0.65, dim));
-      const n = EffectRenderer.size;
-      final rowH = tube.height / n;
-      final cx = tube.center.dx;
-      final r = w / 2;
-      final sigma = w * 0.15; // над матрицей рассеиватель, затем матовый плафон: свет диодов сильно расплывается
-      void leds(double k, double d) {
-        final paint = Paint();
-        for (var x = 0; x < n; x++) {
-        // столбец на окружности; столбец 8 смотрит на зрителя
-        final a0 = (x - 8) / n * 2 * math.pi;
-        final a1 = (x - 7) / n * 2 * math.pi;
-        final mid = (a0 + a1) / 2;
-        final depth = math.cos(mid);
-        if (depth <= 0) continue; // задняя сторона цилиндра не видна
-        final x0 = cx + math.sin(a0) * r;
-        final x1 = cx + math.sin(a1) * r;
-        final shade = 0.8 + 0.2 * depth; // матовое стекло светится почти одинаково до самого края
-        for (var y = 0; y < n; y++) {
-          paint.color = _shown(renderer.colorAt(y * n + x), k * shade, d);
-          canvas.drawRect(Rect.fromLTRB(math.min(x0, x1) - 0.5, tube.top + y * rowH - 0.5, math.max(x0, x1) + 0.5, tube.top + (y + 1) * rowH + 0.5), paint);
-        }
-        }
-      }
-
-      final blur = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma * 1.3);
-      canvas.saveLayer(tube.inflate(sigma * 2), Paint()..imageFilter = blur);
-      leds(vis, dim);
-      canvas.restore();
+      // Свет диодов рисуется маленькой картинкой (столбцы видимой половины цилиндра x 16 строк), размытой
+      // прямо в памяти и растянутой на плафон с плавным сглаживанием. Раньше каждый кадр размывался огромным
+      // размытием на весь плафон - приложение подтормаживало, особенно в каталоге с десятком превью.
+      final img = _ledImage(vis, dim);
+      final src = Rect.fromLTWH(0, 0, _cols.toDouble(), EffectRenderer.size.toDouble());
+      final paint = Paint()..filterQuality = FilterQuality.high;
+      canvas.drawImageRect(img, src, tube, paint);
       if (bloom > 0) {
-        canvas.saveLayer(tube.inflate(sigma * 2), Paint()
-          ..imageFilter = blur
-          ..blendMode = BlendMode.plus);
-        leds(vis, bloom);
-        canvas.restore();
+        canvas.drawImageRect(img, src, tube, paint
+          ..blendMode = BlendMode.plus
+          ..color = Color.fromRGBO(255, 255, 255, bloom.clamp(0.0, 1.0)));
       }
+      img.dispose();
     }
 
     // матовое стекло: светлая дымка и лёгкое затемнение к краям цилиндра
@@ -253,6 +231,66 @@ class _LampPainter extends CustomPainter {
           ],
         ).createShader(base.outerRect),
     );
+  }
+
+  /// Столбцов в картинке света: видимая половина цилиндра (8 столбцов матрицы) с запасом на плавность.
+  static const _cols = 32;
+
+  /// Картинка света видимой половины цилиндра: столбец - точка на окружности, цвет - между соседними
+  /// столбцами матрицы; затем размытие в памяти (рассеиватель над матрицей и матовый плафон).
+  ui.Image _ledImage(double k, double dim) {
+    const n = EffectRenderer.size;
+    final r = List<double>.filled(_cols * n, 0), g = List<double>.filled(_cols * n, 0), b = List<double>.filled(_cols * n, 0);
+    for (var j = 0; j < _cols; j++) {
+      final a = math.asin(((j + 0.5) / _cols) * 2 - 1); // угол точки на цилиндре, 0 - смотрит на зрителя
+      final col = 7.5 + a / (2 * math.pi) * n; // столбец 8 смотрит на зрителя (центры столбцов - x + 0.5)
+      final c0 = col.floor(), t = col - c0;
+      final shade = 0.8 + 0.2 * math.cos(a); // матовое стекло светится почти одинаково до самого края
+      for (var y = 0; y < n; y++) {
+        final p = renderer.colorAt(y * n + (c0 % n + n) % n), q = renderer.colorAt(y * n + ((c0 + 1) % n + n) % n);
+        final c = _shown(Color.from(alpha: 1, red: p.r + (q.r - p.r) * t, green: p.g + (q.g - p.g) * t, blue: p.b + (q.b - p.b) * t), k * shade, dim);
+        r[y * _cols + j] = c.r;
+        g[y * _cols + j] = c.g;
+        b[y * _cols + j] = c.b;
+      }
+    }
+    // размытие как у прежнего: по горизонтали ~1,6 столбца матрицы, по вертикали ~2,4 строки, три прохода - почти гаусс
+    for (final ch in [r, g, b]) {
+      for (var pass = 0; pass < 3; pass++) {
+        _blur(ch, _cols, n, 6, true);
+        _blur(ch, _cols, n, 2, false);
+      }
+    }
+    final rec = ui.PictureRecorder();
+    final cv = Canvas(rec);
+    final paint = Paint();
+    for (var y = 0; y < n; y++) {
+      for (var j = 0; j < _cols; j++) {
+        final i = y * _cols + j;
+        paint.color = Color.from(alpha: 1, red: r[i], green: g[i], blue: b[i]);
+        cv.drawRect(Rect.fromLTWH(j.toDouble(), y.toDouble(), 1, 1), paint);
+      }
+    }
+    return rec.endRecording().toImageSync(_cols, n);
+  }
+
+  /// Скользящее среднее радиуса [rad] по строкам ([horizontal]) или столбцам; края повторяются.
+  static void _blur(List<double> v, int w, int h, int rad, bool horizontal) {
+    final len = horizontal ? w : h, lines = horizontal ? h : w;
+    final tmp = List<double>.filled(len, 0);
+    for (var l = 0; l < lines; l++) {
+      int at(int i) => horizontal ? l * w + i.clamp(0, len - 1) : i.clamp(0, len - 1) * w + l;
+      for (var i = 0; i < len; i++) {
+        var sum = 0.0;
+        for (var d = -rad; d <= rad; d++) {
+          sum += v[at(i + d)];
+        }
+        tmp[i] = sum / (2 * rad + 1);
+      }
+      for (var i = 0; i < len; i++) {
+        v[at(i)] = tmp[i];
+      }
+    }
   }
 
   /// Значения светодиодов - линейная яркость (ШИМ), а экран ждёт sRGB: без гаммы тусклый фон эффекта
