@@ -34,6 +34,23 @@ class LampClient extends ChangeNotifier {
   bool passwordSet = false;
   bool passwordSupported = true;
 
+  /// Открыт мастер настройки Wi-Fi (главный экран не показывается, пока он не закрыт).
+  bool wizard = false;
+
+  /// С какого шага открыть мастер: 0 - с начала (новая лампа), 2 - сразу выбор сети (лампа уже на связи).
+  int wizardStartStep = 0;
+
+  void startWizard({int fromStep = 0}) {
+    wizard = true;
+    wizardStartStep = fromStep;
+    notifyListeners();
+  }
+
+  void closeWizard() {
+    wizard = false;
+    notifyListeners();
+  }
+
   /// Версия прошивки лампы (команда VER); null - старая прошивка без этой команды.
   String? firmwareVersion;
   int _missed = 0;
@@ -194,16 +211,16 @@ class LampClient extends ChangeNotifier {
   }
 
   /// Отправка команды; ответ разбирается и обновляет состояние. Если сессия истекла - повторный вход.
-  Future<String?> _send(String command, {String? expect}) async {
+  Future<String?> _send(String command, {String? expect, Duration timeout = const Duration(milliseconds: 900)}) async {
     final t = _transport;
     if (t == null) return null;
     expect ??= _expectFor(command);
-    var reply = await t.request(command, expect: expect);
+    var reply = await t.request(command, expect: expect, timeout: timeout);
     if (reply == 'AUTH_REQUIRED') {
       final key = (await _p).getString('key:$host');
       final n = await t.request('AUTH_REQ', expect: 'AUTH');
       if (key != null && n != null && n.startsWith('AUTH_NONCE') && await _answer(n.substring(11), key)) {
-        reply = await t.request(command, expect: expect);
+        reply = await t.request(command, expect: expect, timeout: timeout);
       } else {
         _poll?.cancel();
         status = LampStatus.needPassword;
@@ -223,6 +240,9 @@ class LampClient extends ChangeNotifier {
     if (RegExp(r'^(ALM_|DAWN)').hasMatch(command)) return 'ALMS';
     if (command.startsWith('TMR_')) return 'TMR';
     if (command.startsWith('FAV_')) return 'FAV';
+    if (command.startsWith('WIFI_SET')) return 'WIFI_';
+    if (command.startsWith('WIFI_')) return command.split(' ').first;
+    if (command.startsWith('FACTORY_RESET')) return 'RESET_OK';
     return null;
   }
 
@@ -322,6 +342,53 @@ class LampClient extends ChangeNotifier {
 
   Future<void> setNetworkMode(int mode) => _send(Cmd.networkMode(mode));
   Future<void> resetWifi() => _send(Cmd.resetWifi);
+
+  // ---------------------------------------------------------------- Wi-Fi и сервис
+
+  /// Сети Wi-Fi, которые видит лампа (поиск занимает 2-3 секунды). null - лампа не ответила.
+  Future<List<WifiNet>?> wifiScan() async {
+    final r = await _send(Cmd.wifiScan, timeout: const Duration(seconds: 8));
+    if (r == null) return null;
+    final count = int.tryParse(r.split(' ').last) ?? 0;
+    final nets = <String, WifiNet>{};
+    for (var i = 0; i < count && i < 30; i++) {
+      final item = await _send(Cmd.wifiItem(i), timeout: const Duration(milliseconds: 1200));
+      final n = item == null ? null : WifiNet.parse(item);
+      if (n == null || n.ssid.isEmpty) continue;
+      final old = nets[n.ssid];
+      if (old == null || old.rssi < n.rssi) nets[n.ssid] = n; // одна сеть - несколько точек доступа: берём лучшую
+    }
+    return nets.values.toList()..sort((a, b) => b.rssi.compareTo(a.rssi));
+  }
+
+  /// Задать лампе сеть Wi-Fi. Возвращает текст ошибки или null.
+  Future<String?> wifiJoin(String ssid, String password) async {
+    if (ssid.isEmpty || ssid.length > 32) return 'Имя сети - от 1 до 32 символов';
+    if (password.isNotEmpty && password.length < 8) return 'Пароль Wi-Fi - не короче 8 символов';
+    final r = await _send(Cmd.wifiSet(ssid, password), timeout: const Duration(seconds: 2));
+    if (r == 'WIFI_OK') return null;
+    return r == null ? 'Лампа не ответила' : 'Лампа не приняла сеть';
+  }
+
+  Future<WifiStatus?> wifiStatus() async {
+    final r = await _send(Cmd.wifiStatus, timeout: const Duration(milliseconds: 1200));
+    return r == null ? null : WifiStatus.parse(r);
+  }
+
+  /// Полный сброс лампы: Wi-Fi, пароль, облако, будильники, настройки эффектов. Лампа перезагрузится в режим настройки.
+  Future<bool> factoryReset() async {
+    final ok = await _send(Cmd.factoryReset, timeout: const Duration(seconds: 2)) == 'RESET_OK';
+    if (ok) {
+      final p = await _p;
+      p.remove('key:$host');
+      p.remove('host');
+    }
+    return ok;
+  }
+
+  Future<void> resetEffects() => _send(Cmd.resetEffects);
+  Future<void> setRunningText(String text) => _send(Cmd.runningText(text));
+  Future<void> setRandomInCycle(bool on) => _send(Cmd.randomInCycle(on));
 
   // ---------------------------------------------------------------- Google Home
 

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'google_home_screen.dart';
 import 'guide_screen.dart';
 import 'lamp_scope.dart';
+import 'service_screen.dart';
 import 'update_tile.dart';
 
 /// Адрес страницы прошивки по USB (GitHub Pages репозитория).
@@ -66,6 +67,20 @@ class SettingsTab extends StatelessWidget {
               onTap: () => _passwordDialog(context),
             ),
             ListTile(
+              leading: const Icon(Icons.wifi_rounded),
+              title: const Text('Подключить к другому Wi-Fi'),
+              subtitle: const Text('Лампа найдёт сети, вы выберете нужную'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: client.isDemo || s == null ? null : () => client.startWizard(fromStep: 2),
+            ),
+            ListTile(
+              leading: const Icon(Icons.build_rounded),
+              title: const Text('Сервис'),
+              subtitle: const Text('Бегущая строка, сбросы, полный сброс'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ServiceScreen())),
+            ),
+            ListTile(
               leading: const Icon(Icons.wifi_tethering_rounded),
               title: const Text('Режим сети'),
               subtitle: const Text('Переключить: точка доступа / клиент Wi-Fi'),
@@ -83,7 +98,7 @@ class SettingsTab extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.touch_app_rounded),
               title: const Text('Кнопка лампы'),
-              subtitle: const Text('Все жесты и сброс пароля'),
+              subtitle: const Text('Все жесты, вспышки и скрытые команды'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const GuideScreen())),
             ),

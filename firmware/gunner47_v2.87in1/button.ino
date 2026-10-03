@@ -17,6 +17,36 @@ void buttonTick()
   touch.tick();
   uint8_t clickCount = touch.hasClicks() ? touch.getClicks() : 0U;
 
+  // полный сброс: 4 нажатия подряд и затем удержание кнопки FACTORY_RESET_HOLD_MS (10 секунд)
+  // стирает Wi-Fi, пароль лампы, облако, будильники и настройки эффектов, лампа перезагружается в режим настройки
+  static uint32_t resetHoldStart = 0U;
+  if (touch.isHold() && touch.getHoldClicks() == 4U)
+  {
+    if (resetHoldStart == 0U)
+    {
+      resetHoldStart = millis() | 1U;
+    }
+    else if (millis() - resetHoldStart >= FACTORY_RESET_HOLD_MS)
+    {
+      for (uint8_t i = 0U; i < 5U; i++)                     // пять красных вспышек - лампа сброшена
+      {
+        fill_solid(leds, NUM_LEDS, CRGB::Red);
+        FastLED.setBrightness(modes[currentMode].Brightness < 20U ? 20U : modes[currentMode].Brightness);
+        FastLED.show();
+        delay(200);
+        FastLED.clear();
+        FastLED.show();
+        delay(200);
+      }
+      factoryReset();
+      ESP.restart();
+    }
+  }
+  else
+  {
+    resetHoldStart = 0U;
+  }
+
   // сброс пароля: 3 нажатия подряд и затем удержание кнопки PASSWORD_RESET_HOLD_MS (5 секунд)
   static uint32_t pwdHoldStart = 0U;
   static bool pwdResetDone = false;
@@ -225,7 +255,7 @@ void buttonTick()
   else if (clickCount == 7U)  // if (ONflag &&                   // смена рабочего режима лампы: с WiFi точки доступа на WiFi клиент или наоборот
   {
     #ifdef RESET_WIFI_ON_ESP_MODE_CHANGE
-      if (espMode) wifiManager.resetSettings();                             // сброс сохранённых SSID и пароля (сброс настроек подключения к роутеру)
+      if (espMode) WiFi.disconnect(true);                             // сброс сохранённых SSID и пароля (сброс настроек подключения к роутеру)
     #endif
     espMode = (espMode == 0U) ? 1U : 0U;
     EepromManager::SaveEspMode(&espMode);

@@ -1,5 +1,5 @@
 # Сборка Android-приложения: тесты и APK.
-# Готовый APK - во вкладке Actions -> запуск -> Artifacts -> lamp-app-apk.
+# Готовые APK (отдельно под каждый тип процессора) - во вкладке Actions -> запуск -> Artifacts -> lamp-app-apk.
 # Сборки из ветки main публикуются как релиз app-v<номер>: приложение находит их и обновляется по воздуху.
 name: Приложение
 
@@ -30,19 +30,27 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
-      - name: Сборка APK
+      - name: Сборка APK под каждый тип процессора
         run: |
-          flutter build apk --release --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
-          cp build/app/outputs/flutter-apk/app-release.apk build/lamp.apk
+          flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
+          mkdir -p build/apk
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            cp build/app/outputs/flutter-apk/app-$abi-release.apk build/apk/lamp-$abi.apk
+          done
+          ls -la build/apk
       - uses: actions/upload-artifact@v4
         with:
           name: lamp-app-apk
-          path: app/build/lamp.apk
+          path: app/build/apk/*.apk
       - name: Релиз для обновления по воздуху
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: app-v${{ github.run_number }}
           name: Лампа 1.0.${{ github.run_number }}
-          body: ${{ github.event.head_commit.message }}
-          files: app/build/lamp.apk
+          body: |
+            Какой файл скачать: почти всем современным телефонам подходит **lamp-arm64-v8a.apk**.
+            Для старых телефонов - lamp-armeabi-v7a.apk, для эмуляторов - lamp-x86_64.apk.
+
+            ${{ github.event.head_commit.message }}
+          files: app/build/apk/*.apk

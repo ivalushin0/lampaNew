@@ -21,6 +21,7 @@
 #include <EEPROM.h>
 #include <bearssl/bearssl_hash.h>
 
+#define FACTORY_RESET_HOLD_MS     (10000UL)                     // удержание кнопки (после 4 нажатий) для полного сброса
 #define PASSWORD_RESET_HOLD_MS    (5000UL)                      // удержание кнопки (после 3 нажатий) для сброса пароля
 #define AUTH_MAGIC                (0xA5)
 #define AUTH_KEY_BYTES            (32U)

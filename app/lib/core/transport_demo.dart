@@ -25,6 +25,10 @@ class DemoTransport implements LampTransport {
   bool timer = false;
   int timerEnd = 0;
   String cloudUrl = '';
+  String wifiSsid = '';
+  String wifiPassword = '';
+  DateTime? wifiSetAt;
+  static const demoNets = [('Домашний Wi-Fi', -48, true), ('Домашний Wi-Fi', -70, true), ('Кафе у дома', -74, false), ('TP-LINK 5G', -81, true)];
   String fav = 'FAV 0 60 0 0 ${List.filled(effectCatalog.length, '1').join(' ')}';
 
   /// Последние полученные команды (для тестов).
@@ -126,6 +130,31 @@ class DemoTransport implements LampTransport {
     if (c == 'CLOUD_OFF') {
       cloudUrl = '';
       return 'CLOUD_OK';
+    }
+    if (c == 'WIFI_SCAN') return 'WIFI_SCAN ${demoNets.length}';
+    if (c.startsWith('WIFI_ITEM ')) {
+      final i = int.tryParse(c.substring(10)) ?? -1;
+      if (i < 0 || i >= demoNets.length) return 'WIFI_ITEM -1';
+      final n = demoNets[i];
+      return 'WIFI_ITEM $i ${n.$2} ${n.$3 ? 1 : 0} ${n.$1}';
+    }
+    if (c.startsWith('WIFI_SET ')) {
+      final p = c.substring(9).split('\t');
+      wifiSsid = p.first;
+      wifiPassword = p.length > 1 ? p[1] : '';
+      wifiSetAt = DateTime.now();
+      return 'WIFI_OK';
+    }
+    if (c == 'WIFI_STATUS') {
+      var stage = wifiSsid.isEmpty ? 0 : 1;
+      if (wifiSetAt != null && DateTime.now().difference(wifiSetAt!) > const Duration(seconds: 2)) {
+        stage = wifiPassword == 'wrongpass' ? 3 : 2;
+      }
+      return 'WIFI_STATUS 1 1 $stage ${stage == 2 ? '192.168.1.77' : '192.168.4.1'} $wifiSsid';
+    }
+    if (c == 'FACTORY_RESET') {
+      _key = null;
+      return 'RESET_OK';
     }
     if (c == 'VER') return 'VER 2.87in1-lampanew-demo';
     if (c == 'CLOUD_GET') return 'CLOUD ${cloudUrl.isEmpty ? 0 : 1} ${cloudUrl.isEmpty ? 0 : 200} $cloudUrl';
