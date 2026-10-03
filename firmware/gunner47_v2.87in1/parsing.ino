@@ -257,7 +257,7 @@ void processInputBuffer(char *inputBuffer, char *outputBuffer, bool generateOutp
     
     else if (!strncmp_P(inputBuffer, PSTR("DISCOVER"), 8))  // обнаружение приложением модуля esp в локальной сети
     {
-      if (espMode == 1U)                                    // работает только в режиме WiFi клиента. интересно, зачем было запрещать обнаружение точки доступа?
+      if (WiFi.status() == WL_CONNECTED)                    // подключены к роутеру - адрес в домашней сети, иначе адрес точки доступа
       {
         #ifdef SEND_LAMP_NAME_TO_APP
           sprintf_P(inputBuffer, PSTR("IP %u.%u.%u.%u:%u:%s"),
@@ -549,7 +549,7 @@ void processInputBuffer(char *inputBuffer, char *outputBuffer, bool generateOutp
               showWarning(CRGB::Red, 2000U, 500U);                     // мигание красным цветом 2 секунды (ошибка)
           }
           else if (!strncmp_P(inputBuffer, PSTR("TXT-reset=wifi"), 14)){
-            wifiManager.resetSettings();                             // сброс сохранённых SSID и пароля (сброс настроек подключения к роутеру)
+            WiFi.disconnect(true);                             // сброс сохранённых SSID и пароля (сброс настроек подключения к роутеру)
             showWarning(CRGB::Blue, 2000U, 500U);                    // мигание синим цветом 2 секунды
           }
           else if (!strncmp_P(inputBuffer, PSTR("TXT-reset=effects"), 17)){
@@ -724,7 +724,11 @@ void processInputBuffer(char *inputBuffer, char *outputBuffer, bool generateOutp
         //FastLED.show();
     }
     else if (!strncmp_P(inputBuffer, PSTR("RESET"), 5)) { // сброс настроек WIFI по запросу от приложения
-      wifiManager.resetSettings();
+      WiFi.disconnect(true);
+    }
+    else if (!strncmp_P(inputBuffer, PSTR("WIFI_"), 5) || !strncmp_P(inputBuffer, PSTR("FACTORY_RESET"), 13)) // настройка Wi-Fi и полный сброс, см. wifi.ino
+    {
+      wifiCommand(inputBuffer);
     }
     else if (!strncmp_P(inputBuffer, PSTR("VER"), 3)) // версия прошивки для приложения
     {
