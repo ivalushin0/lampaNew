@@ -192,7 +192,7 @@ cd app && flutter analyze && flutter test
 - Если захочется надёжнее - `flutter_secure_storage` (+~300 КБ к APK).
 
 ### G3 🟡 Корень репозитория
-- Перед публикацией удалить исходные материалы: HTML-страницы форума, `FireLamp_v_3_1_7.apk`, `gunner47_v2.87in1.zip`, `ccskrf.txt`.
+- Перед публикацией удалить исходные материалы: HTML-страницы форума, `FireLamp_v_3_1_7.apk`, `gunner47_v2.87in1.zip`, `ccskrf.txt`. ✅ удалены 3 октября.
 
 ---
 
