@@ -116,7 +116,7 @@ void cloudTick()
     if (cloudFails < 255U) cloudFails++;
     return;
   }
-  cloudHttp.setTimeout(2500);
+  cloudHttp.setTimeout(8000);                               // первый запрос к облаку может ждать запуска хранилища Cloudflare
   cloudHttp.addHeader(F("Authorization"), String(F("Bearer ")) + cloudToken);
   cloudHttp.addHeader(F("Content-Type"), F("text/plain"));
   int code = cloudHttp.POST((uint8_t *)state, strlen(state));
