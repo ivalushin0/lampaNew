@@ -8,6 +8,13 @@
 
 const DEVICE_ID = 'lamp1';
 const ONLINE_MS = 30_000; // лампа считается в сети, если опрашивала облако не позже 30 секунд назад
+// Оттенки белого из карточки Google Home («Тёплый белый», «Пламя свечи»...) приходят цветовой температурой.
+// Лампа делает их эффектом «Цвет»: оранжевый оттенок (масштаб 11 - оттенок 28 в радуге FastLED), а насыщенность
+// (у этого эффекта это «Скорость») тем меньше, чем холоднее свет; при 6500 K - чисто белый.
+const WHITE_MIN_K = 2000;
+const WHITE_MAX_K = 6500;
+const WHITE_SCALE = 11;
+const whiteSaturation = (k) => Math.round(200 * (1 - (Math.min(WHITE_MAX_K, Math.max(WHITE_MIN_K, k)) - WHITE_MIN_K) / (WHITE_MAX_K - WHITE_MIN_K)));
 const SEEN_SAVE_MS = 60_000; // время связи пишется в хранилище не чаще раза в минуту (в памяти - каждый опрос)
 const ACCESS_TTL = 3600; // секунд
 const CODE_TTL_MS = 10 * 60_000;
@@ -264,8 +271,15 @@ export class LampHub {
       on: s.on,
       brightness: Math.max(1, Math.round((s.brightness / 255) * 100)),
       currentModeSettings: { effect: 'e' + (EFFECTS.some(([id]) => id === s.effect) ? s.effect : 0) },
-      color: { spectrumHsv: { hue: Math.round(s.scale * 3.6) % 360, saturation: 1, value: 1 } },
+      color: await this.colorState(s),
     };
+  }
+
+  // какой цвет показать в Google Home: оттенок белого, если его выбрали там и лампа всё ещё на нём
+  async colorState(s) {
+    const k = await this.storage.get('whiteK');
+    if (k && s.effect === 1 && s.scale === WHITE_SCALE) return { temperatureK: k };
+    return { spectrumHsv: { hue: Math.round(s.scale * 3.6) % 360, saturation: 1, value: 1 } };
   }
 
   async execute(commands) {
@@ -288,10 +302,20 @@ export class LampHub {
             s.on = true;
             break;
           case 'action.devices.commands.ColorAbsolute': {
-            const hue = p.color?.spectrumHSV?.hue ?? p.color?.spectrumHsv?.hue ?? 0;
+            const k = p.color?.temperature ?? p.color?.temperatureK;
             s.effect = 1;
-            s.scale = Math.max(1, Math.round(hue / 3.6));
-            out.push('EFF1', 'SCA' + s.scale, 'BRI' + s.brightness, 'P_ON'); // у каждого эффекта своя яркость - оставляем текущую
+            if (k) {
+              s.scale = WHITE_SCALE;
+              s.speed = whiteSaturation(k);
+              out.push('EFF1', 'SCA' + s.scale, 'SPD' + s.speed, 'BRI' + s.brightness, 'P_ON');
+              await this.storage.put('whiteK', k);
+            } else {
+              const hue = p.color?.spectrumHSV?.hue ?? p.color?.spectrumHsv?.hue ?? 0;
+              s.scale = Math.max(1, Math.round(hue / 3.6));
+              s.speed = 255; // насыщенный цвет
+              out.push('EFF1', 'SCA' + s.scale, 'SPD255', 'BRI' + s.brightness, 'P_ON'); // у каждого эффекта своя яркость - оставляем текущую
+              await this.storage.delete('whiteK');
+            }
             s.on = true;
             break;
           }
@@ -320,6 +344,7 @@ export class LampHub {
           on: s.on,
           brightness: Math.max(1, Math.round((s.brightness / 255) * 100)),
           currentModeSettings: { effect: 'e' + s.effect },
+          color: await this.colorState(s),
         },
       },
     ];
@@ -337,6 +362,7 @@ function syncDevice() {
     willReportState: false,
     attributes: {
       colorModel: 'hsv',
+      colorTemperatureRange: { temperatureMinK: WHITE_MIN_K, temperatureMaxK: WHITE_MAX_K },
       commandOnlyColorSetting: false,
       availableModes: [
         {
