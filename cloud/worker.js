@@ -197,7 +197,7 @@ export class LampHub {
             const hue = p.color?.spectrumHSV?.hue ?? p.color?.spectrumHsv?.hue ?? 0;
             s.effect = 1;
             s.scale = Math.max(1, Math.round(hue / 3.6));
-            out.push('EFF1', 'SCA' + s.scale, 'P_ON');
+            out.push('EFF1', 'SCA' + s.scale, 'BRI' + s.brightness, 'P_ON'); // у каждого эффекта своя яркость - оставляем текущую
             s.on = true;
             break;
           }
@@ -206,7 +206,7 @@ export class LampHub {
             const id = v ? parseInt(String(v).slice(1), 10) : NaN;
             if (EFFECTS.some(([e]) => e === id)) {
               s.effect = id;
-              out.push('EFF' + id, 'P_ON');
+              out.push('EFF' + id, 'BRI' + s.brightness, 'P_ON');
               s.on = true;
             }
             break;
