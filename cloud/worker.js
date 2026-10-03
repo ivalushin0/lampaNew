@@ -64,9 +64,11 @@ export class LampHub {
     if (!(await bearerIs(request, this.env.LAMP_TOKEN))) return new Response('Unauthorized', { status: 401 });
     const body = (await request.text()).trim();
     const state = parseCurr(body);
-    if (state) await this.storage.put('state', state);
-    await this.storage.put('lastSeen', Date.now());
     const queue = (await this.storage.get('queue')) || [];
+    // лампа присылает состояние до выполнения команд из ответа: при непустой очереди оно устарело
+    // и затёрло бы состояние после команды (Google Home показывал «Выключено» сразу после включения)
+    if (state && !queue.length) await this.storage.put('state', state);
+    await this.storage.put('lastSeen', Date.now());
     if (queue.length) await this.storage.put('queue', []);
     return new Response(queue.join('\n'), { headers: { 'content-type': 'text/plain' } });
   }

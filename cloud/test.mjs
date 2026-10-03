@@ -72,8 +72,12 @@ ex = await google('action.devices.EXECUTE', {
   ] }],
 });
 assert.equal(ex.payload.commands[0].status, 'SUCCESS');
-r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 42 128 200 50 1 1 1 0 1 21:00:00' });
+// лампа ещё выключена: её состояние пришло до выполнения команд и не должно затереть результат команды
+r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 42 128 200 50 0 1 1 0 1 21:00:00' });
 assert.deepEqual((await r.text()).split('\n'), ['P_ON', 'BRI128', 'P_ON', 'EFF86', 'P_ON', 'EFF1', 'SCA67', 'P_ON']);
+q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
+assert.equal(q.payload.devices.lamp1.on, true);
+assert.equal(q.payload.devices.lamp1.currentModeSettings.effect, 'e1');
 // очередь очищается после выдачи
 r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 1 128 200 67 1 1 1 0 1 21:00:00' });
 assert.equal(await r.text(), '');
