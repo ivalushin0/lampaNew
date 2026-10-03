@@ -503,7 +503,7 @@ void processInputBuffer(char *inputBuffer, char *outputBuffer, bool generateOutp
               #if defined(PHONE_N_MANUAL_TIME_PRIORITY) && defined(USE_NTP)
                 stillUseNTP = false;
               #endif
-              showWarning(CRGB::Blue, 2000U, 500U);     // мигание голубым цветом 2 секунды (2 раза) - время установлено
+              // без мигания: приложение присылает время при каждом подключении
             }
             else
               showWarning(CRGB::Red, 2000U, 500U);      // мигание красным цветом 2 секунды (ошибка)

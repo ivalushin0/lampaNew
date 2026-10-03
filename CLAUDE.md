@@ -25,7 +25,7 @@
 ## Прошивка
 
 - Сборка: arduino-cli, ядро `esp8266:esp8266@2.7.4`, FQBN `esp8266:esp8266:nodemcuv2:eesz=4M2M,xtal=160`, `--libraries firmware/libraries`.
-- **Окончания строк:** `Constants.h`, `effectTicker.ino`, `button.ino` - CRLF, остальные LF. Не превращай CRLF-файлы в LF (весь файл станет диффом).
+- **Окончания строк:** в репозитории часть файлов прошивки CRLF (`Constants.h`, `effectTicker.ino`, `button.ino`, `effects.ino` и др., проверка: `git ls-files --eol firmware/gunner47_v2.87in1/`), остальные LF. Не меняй окончания строк (весь файл станет диффом).
 - WiFiManager и CaptivePortal удалены. Своя настройка Wi-Fi в `wifi.ino`:
   - режим `WIFI_AP_STA` и страница на порту 80;
   - повтор подключения каждые 5 минут;
@@ -49,7 +49,10 @@
 - Обновление по воздуху (`fwupdate.ino`): UDP `FWUPD_BEGIN <md5>` → `FWUPD_READY 8080 <key>`, затем HTTP POST `/update?key=&size=` на порт 8080. Окно 120 с.
 - Облако (`cloud.ino`):
   - опрос `/lamp/poll` каждые 3 с;
-  - BearSSL insecure, буферы 16384/512, таймаут 8000 мс;
+  - BearSSL insecure, буферы 5120/512 (16 КБ съедали память: лампа зависала и падала);
+  - новое соединение после 3 запросов: у провайдера 4-й запрос к Cloudflare в соединении теряется;
+  - таймаут 5000 мс на первый запрос в соединении, 1500 мс на остальные;
+  - Wi-Fi без сна (`WIFI_NONE_SLEEP`);
   - из облака принимаются только P_ON/P_OFF/BRI/EFF/SCA/SPD.
 - Версия: `FIRMWARE_VERSION "2.87in1-lampanew"`. В CI превращается в `2.87in1-lampanew-a<номер запуска>`.
 
