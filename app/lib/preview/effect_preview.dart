@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -84,7 +85,10 @@ class _EffectPreviewState extends State<EffectPreview> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     return RepaintBoundary(
-      child: AspectRatio(aspectRatio: 1, child: CustomPaint(painter: _LampPainter(_renderer, _repaint, widget.brightness, widget.on, widget.glow))),
+      child: AspectRatio(
+        aspectRatio: _LampPainter.aspect,
+        child: CustomPaint(painter: _LampPainter(_renderer, _repaint, widget.brightness, widget.on, widget.glow)),
+      ),
     );
   }
 }
@@ -97,62 +101,99 @@ class _LampPainter extends CustomPainter {
   final bool on;
   final bool glow;
 
+  /// Отношение ширины к высоте всей лампы (плафон + подставка), как у настоящей.
+  static const aspect = 0.5;
+
   @override
   void paint(Canvas canvas, Size size) {
-    final d = size.shortestSide;
-    final center = size.center(Offset.zero);
-    final radius = d / 2 * (glow ? 0.86 : 0.98);
+    // Лампа - цилиндр: матрица 16x16 свёрнута трубкой внутри матового плафона, внизу тёмная подставка.
+    final h = size.height < size.width / aspect ? size.height : size.width / aspect;
+    final w = h * aspect;
+    final left = (size.width - w) / 2;
+    final top = (size.height - h) / 2;
+    final baseH = h * 0.09;
+    final tube = Rect.fromLTWH(left, top, w, h - baseH);
+    final tubeShape = RRect.fromRectAndCorners(tube, topLeft: Radius.circular(w * 0.1), topRight: Radius.circular(w * 0.1));
+    final base = RRect.fromRectAndCorners(
+      Rect.fromLTWH(left + w * 0.03, tube.bottom, w * 0.94, baseH),
+      bottomLeft: Radius.circular(w * 0.06),
+      bottomRight: Radius.circular(w * 0.06),
+    );
     final vis = on ? 0.55 + 0.45 * brightness.clamp(0.0, 1.0) : 0.0;
+    final avg = renderer.average;
 
     if (glow && on) {
-      final avg = renderer.average;
-      canvas.drawCircle(
-        center,
-        radius * 0.98,
+      canvas.drawRRect(
+        tubeShape.inflate(w * 0.02),
         Paint()
-          ..color = avg.withValues(alpha: 0.75 * vis)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, d * 0.07),
+          ..color = avg.withValues(alpha: 0.7 * vis)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.16),
       );
     }
 
-    final circle = Rect.fromCircle(center: center, radius: radius);
     canvas.save();
-    canvas.clipPath(Path()..addOval(circle));
-    canvas.drawRect(circle, Paint()..color = const Color(0xFF0B0A10));
+    canvas.clipRRect(tubeShape);
+    canvas.drawRect(tube, Paint()..color = const Color(0xFF0D0B12));
 
     if (on) {
       const n = EffectRenderer.size;
-      final cell = radius * 2 / n;
-      canvas.saveLayer(circle.inflate(cell), Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: cell * 0.6, sigmaY: cell * 0.6));
+      final rowH = tube.height / n;
+      final cx = tube.center.dx;
+      final r = w / 2;
+      final sigma = w * 0.07; // матовый плафон сильно размывает светодиоды
+      canvas.saveLayer(tube.inflate(sigma * 2), Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma * 0.8));
       final paint = Paint();
-      for (var y = 0; y < n; y++) {
-        for (var x = 0; x < n; x++) {
+      for (var x = 0; x < n; x++) {
+        // столбец на окружности; столбец 8 смотрит на зрителя
+        final a0 = (x - 8) / n * 2 * math.pi;
+        final a1 = (x - 7) / n * 2 * math.pi;
+        final mid = (a0 + a1) / 2;
+        final depth = math.cos(mid);
+        if (depth <= 0) continue; // задняя сторона цилиндра не видна
+        final x0 = cx + math.sin(a0) * r;
+        final x1 = cx + math.sin(a1) * r;
+        final shade = math.pow(depth, 0.6).toDouble();
+        for (var y = 0; y < n; y++) {
           final c = renderer.colorAt(y * n + x);
-          paint.color = Color.fromARGB(255, (c.r * 255 * vis).round(), (c.g * 255 * vis).round(), (c.b * 255 * vis).round());
-          canvas.drawRect(Rect.fromLTWH(circle.left + x * cell - 0.5, circle.top + y * cell - 0.5, cell + 1, cell + 1), paint);
+          final k = vis * shade;
+          paint.color = Color.fromARGB(255, (c.r * 255 * k).round(), (c.g * 255 * k).round(), (c.b * 255 * k).round());
+          canvas.drawRect(Rect.fromLTRB(math.min(x0, x1) - 0.5, tube.top + y * rowH - 0.5, math.max(x0, x1) + 0.5, tube.top + (y + 1) * rowH + 0.5), paint);
         }
       }
       canvas.restore();
     }
 
-    // объём плафона: блик сверху слева и затемнение к краю
+    // матовое стекло: светлая дымка и затемнение к краям цилиндра
     canvas.drawRect(
-      circle,
+      tube,
       Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.35, -0.45),
-          radius: 0.9,
+        ..shader = LinearGradient(
           colors: [
-            Colors.white.withValues(alpha: on ? 0.16 : 0.08),
-            Colors.transparent,
+            Colors.black.withValues(alpha: 0.5),
+            Colors.white.withValues(alpha: on ? 0.06 : 0.04),
+            Colors.white.withValues(alpha: on ? 0.1 : 0.06),
+            Colors.white.withValues(alpha: on ? 0.06 : 0.04),
+            Colors.black.withValues(alpha: 0.5),
           ],
-        ).createShader(circle),
-    );
-    canvas.drawRect(
-      circle,
-      Paint()..shader = RadialGradient(colors: [Colors.transparent, Colors.black.withValues(alpha: 0.45)], stops: const [0.72, 1]).createShader(circle),
+          stops: const [0, 0.22, 0.42, 0.7, 1],
+        ).createShader(tube),
     );
     canvas.restore();
+
+    // подставка: тёмная, с отсветом лампы на верхней кромке
+    canvas.drawRRect(base, Paint()..color = const Color(0xFF2A2830));
+    canvas.drawRRect(
+      base,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            avg.withValues(alpha: on ? 0.45 * vis : 0),
+            Colors.transparent,
+          ],
+        ).createShader(base.outerRect),
+    );
   }
 
   @override

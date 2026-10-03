@@ -46,12 +46,15 @@ class LampTab extends StatelessWidget {
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 36, vertical: 8),
-              child: AnimatedScale(
-                scale: on ? 1 : 0.92,
-                duration: const Duration(milliseconds: 500),
-                curve: Curves.easeOutBack,
-                child: EffectPreview(effect: e.id, scale: s?.scale ?? 50, speed: speedNorm, brightness: (s?.brightness ?? 128) / 255, on: on),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: SizedBox(
+                height: 380, // лампа-цилиндр: ширину задаёт пропорция плафона
+                child: AnimatedScale(
+                  scale: on ? 1 : 0.92,
+                  duration: const Duration(milliseconds: 500),
+                  curve: Curves.easeOutBack,
+                  child: EffectPreview(effect: e.id, scale: s?.scale ?? 50, speed: speedNorm, brightness: (s?.brightness ?? 128) / 255, on: on),
+                ),
               ),
             ),
           ),

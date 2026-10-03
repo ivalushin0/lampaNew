@@ -55,7 +55,7 @@ class OnboardingScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
           children: [
-            const Center(child: SizedBox(width: 200, child: EffectPreview(effect: 89, scale: 70, speed: 0.4))),
+            const Center(child: SizedBox(height: 240, child: EffectPreview(effect: 89, scale: 70, speed: 0.4))),
             const SizedBox(height: 16),
             Text('Привет! Подключим лампу', style: t.textTheme.headlineLarge, textAlign: TextAlign.center),
             const SizedBox(height: 8),
