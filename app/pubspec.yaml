@@ -27,6 +27,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/firmware/   # прошивка лампы, собирается в GitHub Actions (lamp.bin и firmware.json)
+    - assets/effects/    # кадры эффектов с настоящего кода прошивки: firmware/tests/fxhost/run.sh
   fonts:
     - family: Manrope
       fonts:

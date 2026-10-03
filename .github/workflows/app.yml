@@ -43,6 +43,12 @@ jobs:
           echo "{\"version\": \"${VERSION}\"}" > app/assets/firmware/firmware.json
           cat app/assets/firmware/firmware.json
           git checkout firmware/gunner47_v2.87in1/Constants.h
+      - name: Кадры эффектов для превью с настоящего кода прошивки
+        working-directory: .
+        run: |
+          rm -rf app/assets/effects
+          sh firmware/tests/fxhost/run.sh app/assets/effects 15 6
+          ls app/assets/effects | wc -l
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test

@@ -1,2 +1,3 @@
 firmware/tests/auth_test
 firmware/tests/build/
+firmware/tests/fxhost/build/
