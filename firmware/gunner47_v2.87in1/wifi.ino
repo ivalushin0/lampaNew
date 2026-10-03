@@ -20,7 +20,7 @@
 #define WIFI_RETRY_INTERVAL   (5UL * 60UL * 1000UL)          // как часто в режиме настройки пробовать сохранённую сеть
 #define WIFI_RETRY_DURATION   (20UL * 1000UL)                // сколько ждать подключения при такой попытке
 
-bool wifiSetupMode = false;                                 // поднята точка доступа для настройки
+// wifiSetupMode (поднята точка доступа для настройки) объявлен в основном файле - он нужен и индикации в effectTicker.ino
 static ESP8266WebServer *wifiWeb = nullptr;
 static int8_t wifiScanCount = -1;
 static bool wifiJoinRequested = false;                      // сеть задана из приложения или со страницы - ждём подключения

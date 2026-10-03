@@ -74,6 +74,8 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: build
+    # пока GitHub Pages не включён (Settings -> Pages -> Source: GitHub Actions), публикация не удаётся - это не ошибка сборки
+    continue-on-error: true
     runs-on: ubuntu-latest
     environment:
       name: github-pages
