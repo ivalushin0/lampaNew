@@ -76,7 +76,7 @@ ex = await google('action.devices.EXECUTE', {
 assert.equal(ex.payload.commands[0].status, 'SUCCESS');
 // лампа ещё выключена: её состояние пришло до выполнения команд и не должно затереть результат команды
 r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 42 128 200 50 0 1 1 0 1 21:00:00' });
-assert.deepEqual((await r.text()).split('\n'), ['P_ON', 'BRI128', 'P_ON', 'EFF86', 'BRI128', 'P_ON', 'EFF1', 'SCA67', 'BRI128', 'P_ON']);
+assert.deepEqual((await r.text()).split('\n'), ['P_ON', 'BRI128', 'P_ON', 'EFF86', 'BRI128', 'P_ON', 'EFF1', 'SCA67', 'SPD255', 'BRI128', 'P_ON']);
 q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
 assert.equal(q.payload.devices.lamp1.on, true);
 assert.equal(q.payload.devices.lamp1.brightness, 50);
@@ -105,6 +105,30 @@ assert.equal(q.payload.devices.lamp1.on, false);
   const names = settings.flatMap((x) => x.setting_values.find((v) => v.lang === 'ru').setting_synonym);
   assert.equal(new Set(names).size, names.length);
   assert.equal(settings.find((x) => x.setting_values[0].setting_synonym.includes('лава')).setting_name, 'e5');
+}
+
+// оттенки белого из карточки Google Home приходят цветовой температурой
+{
+  const sync = await google('action.devices.SYNC');
+  assert.deepEqual(sync.payload.devices[0].attributes.colorTemperatureRange, { temperatureMinK: 2000, temperatureMaxK: 6500 });
+  const color = async (c) => {
+    const ex = await google('action.devices.EXECUTE', { commands: [{ devices: [{ id: 'lamp1' }], execution: [{ command: 'action.devices.commands.ColorAbsolute', params: { color: c } }] }] });
+    assert.equal(ex.payload.commands[0].status, 'SUCCESS');
+    const r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 1 128 200 67 1 1 1 0 1 21:00:00' });
+    return { ex, cmds: (await r.text()).split('\n') };
+  };
+  let { ex, cmds } = await color({ name: 'Тёплый белый', temperature: 2700 });
+  assert.deepEqual(cmds, ['EFF1', 'SCA11', 'SPD169', 'BRI128', 'P_ON']);
+  assert.deepEqual(ex.payload.commands[0].states.color, { temperatureK: 2700 });
+  ({ cmds } = await color({ temperature: 6500 }));
+  assert.ok(cmds.includes('SPD0')); // холодный - чисто белый
+  // лампа сообщила, что она на «Цвете» с масштабом 11 - Google видит выбранный белый
+  await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 1 128 0 11 1 1 1 0 1 21:00:02' });
+  let q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
+  assert.deepEqual(q.payload.devices.lamp1.color, { temperatureK: 6500 });
+  // выбрали обычный цвет - снова оттенок
+  ({ cmds } = await color({ spectrumHSV: { hue: 120, saturation: 1, value: 1 } }));
+  assert.ok(cmds.includes('SPD255'));
 }
 
 await google('action.devices.DISCONNECT');
