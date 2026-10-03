@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -22,10 +23,26 @@ class _GoogleHomeScreenState extends State<GoogleHomeScreen> {
   bool _supported = true;
   String? _message;
 
+  Timer? _refresh;
+
   @override
   void initState() {
     super.initState();
     _load();
+    // лампа опрашивает облако сама - показываем свежий статус, пока экран открыт
+    _refresh = Timer.periodic(const Duration(seconds: 5), (_) => _reloadStatus());
+  }
+
+  @override
+  void dispose() {
+    _refresh?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _reloadStatus() async {
+    if (_loading || !_supported) return;
+    final s = await LampScope.read(context).cloudStatus();
+    if (mounted && s != null) setState(() => _state = s);
   }
 
   Future<void> _load() async {
@@ -61,6 +78,7 @@ class _GoogleHomeScreenState extends State<GoogleHomeScreen> {
       200 => 'Облако на связи',
       401 => 'Облако отвергло токен: проверьте LAMP_TOKEN в Worker',
       -1 => 'Нет соединения с облаком',
+      -11 => 'Облако отвечает слишком долго. Лампа повторит попытку сама',
       _ => 'Ошибка облака: код ${s.lastCode}',
     };
   }
