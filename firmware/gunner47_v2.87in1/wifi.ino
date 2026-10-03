@@ -145,13 +145,13 @@ static void wifiJoin(const char *ssid, const char *pass)
 
 static uint8_t wifiStage()
 {
-  switch (WiFi.status())
+  if (WiFi.status() == WL_CONNECTED) return 2U;
+  switch (wifi_station_get_connect_status())              // статус SDK различает неверный пароль, WiFi.status() в ядре 2.7.4 - нет
   {
-    case WL_CONNECTED:      return 2U;
-    case WL_WRONG_PASSWORD: return 3U;
-    case WL_NO_SSID_AVAIL:
-    case WL_CONNECT_FAILED: return 4U;
-    default:                return (wifiJoinRequested || WiFi.SSID().length()) ? 1U : 0U;
+    case STATION_WRONG_PASSWORD: return 3U;
+    case STATION_NO_AP_FOUND:
+    case STATION_CONNECT_FAIL:   return 4U;
+    default:                     return (wifiJoinRequested || WiFi.SSID().length()) ? 1U : 0U;
   }
 }
 

@@ -660,6 +660,3 @@ if (Painting == 0) {
   #endif
 }
 
-#ifndef WIFI_MANAGER_LIBRARY_PROPER_TEST
-!!!!!!!!!!!!!!!!!!!!!!!!!!!   библиотеки из архива с прошивкой не были помещены в папку библиотек Arduino IDE. так вы прошивку не загрузите.
-#endif
