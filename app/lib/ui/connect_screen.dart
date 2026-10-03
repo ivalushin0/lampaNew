@@ -37,9 +37,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   /// Подключиться и закрыть этот экран, если лампа ответила (главный экран откроется сам).
-  Future<void> _go(String host) async {
+  Future<void> _go(String host, {String? name}) async {
     final client = LampScope.read(context);
-    await client.connect(host);
+    await client.connect(host, name: name);
     if (mounted && client.status != LampStatus.offline) Navigator.of(context).pop();
   }
 
@@ -97,7 +97,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       title: Text(l.name, style: t.textTheme.titleMedium),
                       subtitle: Text(l.host),
                       trailing: const Icon(Icons.arrow_forward_rounded),
-                      onTap: () => _go(l.host),
+                      onTap: () => _go(l.host, name: l.name),
                     ),
                   ),
                 ),

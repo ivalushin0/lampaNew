@@ -52,7 +52,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       backgroundColor: t.colorScheme.errorContainer,
                       leading: Icon(Icons.wifi_off_rounded, color: t.colorScheme.onErrorContainer),
                       content: Text(client.error ?? 'Подключение...', style: TextStyle(color: t.colorScheme.onErrorContainer)),
-                      actions: [TextButton(onPressed: () => client.connect(client.host!), child: const Text('Повторить'))],
+                      actions: [TextButton(onPressed: client.retry, child: const Text('Повторить'))],
                     ),
             ),
             Expanded(

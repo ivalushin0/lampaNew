@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'auth.dart';
 import 'effect_catalog.dart';
 import 'effect_info.dart';
+import 'lamp_wifi.dart';
 import 'protocol.dart';
 import 'transport.dart';
 import 'transport_demo.dart';
@@ -15,11 +16,14 @@ enum LampStatus { disconnected, connecting, needPassword, ready, offline }
 
 /// Состояние подключения к лампе и все команды управления.
 class LampClient extends ChangeNotifier {
-  LampClient({LampTransport Function(String host)? transportFactory}) : _factory = transportFactory ?? createUdpTransport;
+  LampClient({LampTransport Function(String host)? transportFactory, Future<List<DiscoveredLamp>> Function()? discover})
+      : _factory = transportFactory ?? createUdpTransport,
+        _discover = discover ?? discoverLamps;
 
   static const demoHost = 'demo';
 
   final LampTransport Function(String host) _factory;
+  final Future<List<DiscoveredLamp>> Function() _discover;
   LampTransport? _transport;
   Timer? _poll;
   SharedPreferences? _prefs;
@@ -64,7 +68,8 @@ class LampClient extends ChangeNotifier {
 
   // ---------------------------------------------------------------- подключение
 
-  Future<void> connect(String newHost, {LampTransport? transport}) async {
+  /// [name] - имя лампы из ответа DISCOVER: по нему лампа находится снова, если у неё сменился адрес.
+  Future<void> connect(String newHost, {LampTransport? transport, String? name}) async {
     disconnect();
     host = newHost;
     status = LampStatus.connecting;
@@ -78,8 +83,58 @@ class LampClient extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    (await _p).setString('host', newHost);
+    final p = await _p;
+    if (name != null) {
+      p.setString('lampName', name);
+    } else if (p.getString('host') != newHost) {
+      p.remove('lampName'); // другой адрес введён вручную - прежнее имя к нему не относится
+    }
+    p.setString('host', newHost);
     await _authenticate();
+    if (status == LampStatus.offline) unawaited(_rediscover());
+  }
+
+  /// «Повторить»: сначала прежний адрес, если он молчит - поиск лампы в сети.
+  Future<void> retry() async {
+    final h = host;
+    if (h == null) return;
+    await connect(h);
+  }
+
+  bool _discovering = false;
+
+  /// Лампа не отвечает по прежнему адресу: роутер мог выдать ей новый. Ищем её в сети и переподключаемся.
+  Future<void> _rediscover() async {
+    final h = host;
+    if (_discovering || h == null || isDemo || h == LampWifi.apHost) return;
+    _discovering = true;
+    try {
+      final found = await _discover();
+      if (host != h || status == LampStatus.ready) return; // пока искали, связь вернулась или выбрана другая лампа
+      final lamp = pickLamp(found, oldHost: h, name: (await _p).getString('lampName'));
+      if (lamp == null) return;
+      if (lamp.host == h) {
+        _reopen(); // лампа на месте, но наш сокет мог умереть
+      } else {
+        await connect(lamp.host, name: lamp.name);
+      }
+    } catch (_) {
+      // поиск не сработал (нет Wi-Fi) - останемся на прежнем адресе
+    } finally {
+      _discovering = false;
+    }
+  }
+
+  /// Какую из найденных ламп считать нашей: по прежнему адресу, по имени или единственную в сети.
+  static DiscoveredLamp? pickLamp(List<DiscoveredLamp> found, {required String oldHost, String? name}) {
+    for (final l in found) {
+      if (l.host == oldHost) return l;
+    }
+    if (name != null) {
+      final same = found.where((l) => l.name == name).toList();
+      if (same.length == 1) return same.first;
+    }
+    return found.length == 1 ? found.first : null;
   }
 
   Future<void> _authenticate() async {
@@ -171,6 +226,7 @@ class LampClient extends ChangeNotifier {
         notifyListeners();
       }
       if (status == LampStatus.offline && _missed % 5 == 0) _reopen();
+      if (status == LampStatus.offline && _missed % 15 == 5) unawaited(_rediscover()); // ~10 с без связи, затем раз в 30 с
     } else if (status == LampStatus.offline) {
       status = LampStatus.ready;
       error = null;
@@ -193,6 +249,11 @@ class LampClient extends ChangeNotifier {
   void disconnect() {
     _poll?.cancel();
     _poll = null;
+    for (final t in _throttles.values) {
+      t.timer?.cancel();
+    }
+    _throttles.clear();
+    _pending.clear();
     _transport?.close();
     _transport = null;
     status = LampStatus.disconnected;
@@ -289,17 +350,37 @@ class LampClient extends ChangeNotifier {
 
   // ---------------------------------------------------------------- управление
 
-  final Map<String, Timer> _debounce = {};
+  final Map<String, _Throttle> _throttles = {};
+
+  /// Пока ползунок двигается, ответы лампы не откатывают его назад.
   final Set<String> _pending = {};
 
-  /// Ползунки шлют значения не чаще раза в 120 мс; последнее значение отправляется всегда.
+  /// Ползунки: первое значение уходит сразу, дальше не чаще раза в 120 мс, последнее - всегда.
+  /// Следующая команда ждёт ответа на предыдущую, чтобы не копить очередь, пока лампа занята.
   void _throttled(String key, String command) {
     _pending.add(key);
-    _debounce[key]?.cancel();
-    _debounce[key] = Timer(const Duration(milliseconds: 120), () async {
-      _debounce.remove(key);
-      await _send(command);
+    final t = _throttles.putIfAbsent(key, _Throttle.new)..next = command;
+    _pump(key, t);
+  }
+
+  void _pump(String key, _Throttle t) {
+    if (t.busy || t.timer != null) return;
+    final command = t.next;
+    if (command == null) {
+      _throttles.remove(key);
       _pending.remove(key);
+      return;
+    }
+    t
+      ..next = null
+      ..busy = true
+      ..timer = Timer(const Duration(milliseconds: 120), () {
+        t.timer = null;
+        _pump(key, t);
+      });
+    _send(command).whenComplete(() {
+      t.busy = false;
+      _pump(key, t);
     });
   }
 
@@ -474,4 +555,10 @@ class LampClient extends ChangeNotifier {
     disconnect();
     super.dispose();
   }
+}
+
+class _Throttle {
+  Timer? timer;
+  String? next;
+  bool busy = false;
 }

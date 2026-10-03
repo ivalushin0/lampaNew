@@ -21,10 +21,10 @@ void main() {
     expect(lamp.on, isFalse);
 
     c.setBrightness(100);
-    c.setBrightness(120); // быстрые изменения ползунка - уходит только последнее
+    c.setBrightness(120); // первое значение уходит сразу, последнее - после паузы
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(lamp.brightness[12], 120);
-    expect(lamp.sent.where((s) => s.startsWith('BRI')).toList(), ['BRI120']);
+    expect(lamp.sent.where((s) => s.startsWith('BRI')).toList(), ['BRI100', 'BRI120']);
 
     await c.setAlarm(2, minutes: 450, enabled: true);
     expect(c.alarms!.enabled[2], isTrue);

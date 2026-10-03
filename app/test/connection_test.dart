@@ -1,0 +1,93 @@
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lamp_app/core/lamp_client.dart';
+import 'package:lamp_app/core/transport.dart';
+import 'package:lamp_app/core/transport_demo.dart';
+import 'package:lamp_app/core/transport_udp.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Лампа, которая не отвечает (выключена или сменила адрес).
+class DeadTransport implements LampTransport {
+  @override
+  Future<String?> request(String command, {String? expect, Duration timeout = const Duration(milliseconds: 900)}) async => null;
+
+  @override
+  void close() {}
+}
+
+void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('ползунок: команды уходят во время движения, последняя - финальное значение', () {
+    fakeAsync((async) {
+      final lamp = DemoTransport();
+      final c = LampClient();
+      c.connect('10.0.0.5', transport: lamp);
+      async.elapse(const Duration(seconds: 1));
+      expect(c.status, LampStatus.ready);
+      lamp.sent.clear();
+
+      for (var i = 1; i <= 20; i++) {
+        c.setBrightness(i * 10); // секунда движения пальцем
+        async.elapse(const Duration(milliseconds: 50));
+      }
+      final during = lamp.sent.where((s) => s.startsWith('BRI')).toList();
+      expect(during.first, 'BRI10'); // первое значение - сразу
+      expect(during.length, inInclusiveRange(5, 10)); // вслед за пальцем, но не чаще раза в 120 мс
+
+      async.elapse(const Duration(milliseconds: 500));
+      expect(lamp.sent.where((s) => s.startsWith('BRI')).last, 'BRI200');
+      expect(c.state!.brightness, 200);
+      c.dispose();
+    });
+  });
+
+  test('выбор лампы после смены адреса', () {
+    const a = DiscoveredLamp('192.168.1.20', 'Лампа');
+    const b = DiscoveredLamp('192.168.1.21', 'Кухня');
+    expect(LampClient.pickLamp([a, b], oldHost: '192.168.1.21'), b); // прежний адрес на месте
+    expect(LampClient.pickLamp([a, b], oldHost: '192.168.1.5', name: 'Кухня'), b); // по имени
+    expect(LampClient.pickLamp([a], oldHost: '192.168.1.5', name: 'Спальня'), a); // единственная в сети
+    expect(LampClient.pickLamp([a, b], oldHost: '192.168.1.5'), isNull); // две чужие - не гадаем
+    expect(LampClient.pickLamp([a, const DiscoveredLamp('192.168.1.22', 'Лампа')], oldHost: '192.168.1.5', name: 'Лампа'), isNull);
+    expect(LampClient.pickLamp([], oldHost: '192.168.1.5'), isNull);
+  });
+
+  test('лампа сменила адрес: приложение находит её само', () async {
+    SharedPreferences.setMockInitialValues({'host': '10.0.0.5', 'lampName': 'LedLamp 1'});
+    final c = LampClient(
+      transportFactory: (h) => h == '10.0.0.9' ? DemoTransport() : DeadTransport(),
+      discover: () async => [const DiscoveredLamp('10.0.0.9', 'LedLamp 1')],
+    );
+    await c.connect('10.0.0.5');
+    for (var i = 0; i < 100 && c.status != LampStatus.ready; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(c.status, LampStatus.ready);
+    expect(c.host, '10.0.0.9');
+    final p = await SharedPreferences.getInstance();
+    expect(p.getString('host'), '10.0.0.9');
+    expect(p.getString('lampName'), 'LedLamp 1');
+    c.dispose();
+  });
+
+  test('чужие лампы в сети: не переподключаемся наугад', () async {
+    final c = LampClient(
+      transportFactory: (h) => h == '10.0.0.5' ? DeadTransport() : DemoTransport(),
+      discover: () async => [const DiscoveredLamp('10.0.0.8', 'Лампа'), const DiscoveredLamp('10.0.0.9', 'Лампа')],
+    );
+    await c.connect('10.0.0.5');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(c.status, LampStatus.offline);
+    expect(c.host, '10.0.0.5');
+    c.dispose();
+  });
+
+  test('UDP: запрос после close() возвращает null без исключений', () async {
+    final t = UdpTransport('127.0.0.1');
+    final queued = t.request('GET', timeout: const Duration(milliseconds: 50)); // стоял в очереди до закрытия
+    t.close();
+    expect(await queued, isNull);
+    expect(await t.request('GET'), isNull);
+  });
+}
