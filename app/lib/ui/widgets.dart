@@ -79,7 +79,9 @@ class LabeledSlider extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: t.colorScheme.onSurfaceVariant),
               const SizedBox(width: 8),
-              Expanded(child: Text(label, style: t.textTheme.titleMedium)),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleMedium)),
+              if (hint != null) _HintButton(title: label, text: hint!),
+              const Spacer(),
               Text(
                 showRawValue ? '$v' : '$percent%',
                 style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.primary, fontFeatures: const [FontFeature.tabularFigures()]),
@@ -87,7 +89,6 @@ class LabeledSlider extends StatelessWidget {
             ],
           ),
         ),
-        if (hint != null) _Hint(hint!),
         Slider(value: v.toDouble(), min: min.toDouble(), max: max.toDouble(), onChanged: (x) => onChanged(x.round())),
       ],
     );
@@ -117,11 +118,11 @@ class HueSlider extends StatelessWidget {
             children: [
               Icon(Icons.palette_rounded, size: 20, color: t.colorScheme.onSurfaceVariant),
               const SizedBox(width: 8),
-              Expanded(child: Text(title, style: t.textTheme.titleMedium)),
+              Flexible(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleMedium)),
+              if (hint != null) _HintButton(title: title, text: hint!),
             ],
           ),
         ),
-        if (hint != null) _Hint(hint!),
         const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, box) {
@@ -172,17 +173,44 @@ class HueSlider extends StatelessWidget {
 }
 
 /// Пояснение под заголовком ползунка.
-class _Hint extends StatelessWidget {
-  const _Hint(this.text);
+/// Значок ⓘ у названия настройки: пояснение открывается по нажатию, а не занимает место на экране
+/// (иначе блок ползунков менял высоту от эффекта к эффекту).
+class _HintButton extends StatelessWidget {
+  const _HintButton({required this.title, required this.text});
+  final String title;
   final String text;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 2, 4, 0),
-      // не больше двух строк: под третью настройку на главном экране отведено ровно столько места
-      child: Text(text, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+    return IconButton(
+      tooltip: 'Что это',
+      // по высоте строки текста: иначе строка со значком выше остальных и кнопки ниже сдвигаются
+      style: IconButton.styleFrom(
+        minimumSize: const Size(32, 24),
+        padding: EdgeInsets.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        visualDensity: VisualDensity.compact,
+      ),
+      icon: Icon(Icons.info_outline_rounded, size: 18, color: t.colorScheme.onSurfaceVariant),
+      onPressed: () => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: t.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(text, style: t.textTheme.bodyLarge),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

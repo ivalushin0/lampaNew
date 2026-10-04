@@ -123,4 +123,19 @@ void main() {
       c.dispose();
     });
   });
+
+  test('смена эффектов: без выбранных берутся все, лампа сразу переходит к следующему', () async {
+    final lamp = DemoTransport()..fav = 'FAV 0 120 0 0 ${List.filled(effectCatalog.length, '0').join(' ')}';
+    final c = LampClient();
+    await c.connect('10.0.0.5', transport: lamp);
+    await c.selectEffect(5);
+    await c.setCycleRunning(true);
+    expect(c.cycle!.running, isTrue);
+    expect(c.cycle!.included.where((x) => x).length, effectCatalog.where((e) => !e.isUtility).length);
+    expect(lamp.fav.startsWith('FAV 1 120'), isTrue);
+    expect(lamp.effect, 6); // сразу следующий, не ждём интервал
+    await c.setCycleRunning(false);
+    expect(lamp.fav.startsWith('FAV 0'), isTrue);
+    c.dispose();
+  });
 }

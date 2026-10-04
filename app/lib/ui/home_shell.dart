@@ -17,6 +17,9 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
 
+  /// Вкладки строятся при первом открытии и дальше сохраняются.
+  final _opened = <int>{0};
+
   @override
   void initState() {
     super.initState();
@@ -55,17 +58,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                       actions: [TextButton(onPressed: client.retry, child: const Text('Повторить'))],
                     ),
             ),
+            // вкладки не пересоздаются: фильтр, поиск и прокрутка каталога сохраняются;
+            // анимации невидимых вкладок стоят (TickerMode)
             Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 280),
-                transitionBuilder: (child, a) => FadeTransition(
-                  opacity: a,
-                  child: SlideTransition(
-                    position: Tween(begin: const Offset(0, 0.03), end: Offset.zero).animate(a),
-                    child: child,
-                  ),
-                ),
-                child: KeyedSubtree(key: ValueKey(_tab), child: pages[_tab]),
+              child: IndexedStack(
+                index: _tab,
+                children: [
+                  for (var i = 0; i < pages.length; i++)
+                    _opened.contains(i) ? TickerMode(enabled: i == _tab, child: pages[i]) : const SizedBox.shrink(),
+                ],
               ),
             ),
           ],
@@ -73,7 +74,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) => setState(() => _opened.add(_tab = i)),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.light_outlined), selectedIcon: Icon(Icons.light_rounded), label: 'Лампа'),
           NavigationDestination(icon: Icon(Icons.auto_awesome_outlined), selectedIcon: Icon(Icons.auto_awesome_rounded), label: 'Эффекты'),

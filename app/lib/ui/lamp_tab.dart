@@ -5,6 +5,7 @@ import '../core/lamp_client.dart';
 import '../preview/effect_preview.dart';
 import 'lamp_scope.dart';
 import '../core/scale_labels.dart';
+import 'cycle_sheet.dart';
 import 'widgets.dart';
 
 /// Главный экран: лампа (нажатие включает и выключает), выбор эффекта, яркость/скорость/масштаб.
@@ -218,7 +219,7 @@ class _Settings extends StatelessWidget {
                   max: e.speedMax,
                   onChanged: client.setSpeed,
                 ),
-                // место под третью настройку - как у самого высокого варианта (две строки подсказки):
+                // место под третью настройку - как у ползунка (пояснение открывается значком ⓘ):
                 // при смене эффекта кнопки выше не прыгают и «Случайно» остаётся под пальцем
                 Stack(
                   children: [
@@ -227,7 +228,14 @@ class _Settings extends StatelessWidget {
                       maintainSize: true,
                       maintainAnimation: true,
                       maintainState: true,
-                      child: LabeledSlider(icon: Icons.tune_rounded, label: ' ', hint: ' \n ', value: 0, min: 0, max: 1, onChanged: _ignore),
+                      child: LabeledSlider(icon: Icons.tune_rounded, label: ' ', value: 0, min: 0, max: 1, onChanged: _ignore),
+                    ),
+                    const Visibility(
+                      visible: false,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: HueSlider(title: ' ', value: 1, onChanged: _ignore),
                     ),
                     if (scaleLabel.unused)
                       Padding(
@@ -259,13 +267,18 @@ class _Settings extends StatelessWidget {
                       ),
                   ],
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: client.defaultSettings,
-                    icon: const Icon(Icons.restart_alt_rounded),
-                    label: const Text('По умолчанию'),
-                  ),
+                Row(
+                  children: [
+                    Flexible(child: CycleButton(client: client)),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: TextButton.icon(
+                        onPressed: client.defaultSettings,
+                        icon: const Icon(Icons.restart_alt_rounded),
+                        label: const Text('По умолчанию', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

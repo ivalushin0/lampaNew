@@ -464,6 +464,29 @@ class LampClient extends ChangeNotifier {
     await _send(c.command());
   }
 
+  /// «Смена эффектов»: включить или выключить. Если в смену не выбран ни один эффект, берутся все
+  /// (иначе прошивке нечего перебирать и включение ничего не делает).
+  Future<void> setCycleRunning(bool on) async {
+    final c = cycle;
+    if (c == null) return;
+    var included = c.included;
+    if (on && !included.any((x) => x)) {
+      included = [for (var i = 0; i < included.length; i++) i < effectCatalog.length && !effectCatalog[i].isUtility];
+    }
+    await setCycle(CycleState(on, c.interval, c.dispersion, true, included));
+    // прошивка делает первую смену только через интервал - переключаем сразу, чтобы было видно, что работает
+    final s = state;
+    if (on && s != null && s.on) {
+      for (var i = 1; i <= included.length; i++) {
+        final id = (s.effect + i) % included.length;
+        if (included[id]) {
+          if (id != s.effect) await selectEffect(id);
+          break;
+        }
+      }
+    }
+  }
+
   Future<void> setNetworkMode(int mode) => _send(Cmd.networkMode(mode));
   Future<void> resetWifi() => _send(Cmd.resetWifi);
 

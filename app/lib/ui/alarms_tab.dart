@@ -6,7 +6,7 @@ import 'widgets.dart';
 
 const _days = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
 
-/// Будильники-рассвет, таймер сна и режим "Цикл".
+/// Будильники-рассвет и таймер сна. Смена эффектов («Цикл») - на главном экране.
 class AlarmsTab extends StatelessWidget {
   const AlarmsTab({super.key});
 
@@ -18,7 +18,6 @@ class AlarmsTab extends StatelessWidget {
     final client = LampScope.of(context);
     final a = client.alarms;
     final timer = client.timer;
-    final cycle = client.cycle;
 
     return SafeArea(
       bottom: false,
@@ -105,67 +104,8 @@ class AlarmsTab extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          if (cycle != null)
-            SectionCard(
-              title: 'Цикл эффектов',
-              icon: Icons.all_inclusive_rounded,
-              trailing: Switch(
-                value: cycle.running,
-                onChanged: (v) => client.setCycle(CycleState(v, cycle.interval, cycle.dispersion, cycle.keepRunning, cycle.included)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text('Лампа сама меняет эффекты через заданный интервал.', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-                  const SizedBox(height: 8),
-                  LabeledSliderSeconds(
-                    value: cycle.interval,
-                    onChanged: (v) => client.setCycle(CycleState(cycle.running, v, cycle.dispersion, cycle.keepRunning, cycle.included)),
-                  ),
-                ],
-              ),
-            ),
         ],
       ),
-    );
-  }
-}
-
-/// Интервал цикла 30 с .. 30 мин.
-class LabeledSliderSeconds extends StatefulWidget {
-  const LabeledSliderSeconds({super.key, required this.value, required this.onChanged});
-
-  final int value;
-  final ValueChanged<int> onChanged;
-
-  @override
-  State<LabeledSliderSeconds> createState() => _LabeledSliderSecondsState();
-}
-
-class _LabeledSliderSecondsState extends State<LabeledSliderSeconds> {
-  double? _drag;
-
-  @override
-  Widget build(BuildContext context) {
-    final v = _drag ?? widget.value.clamp(30, 1800).toDouble();
-    final label = v >= 60 ? '${(v / 60).toStringAsFixed(v % 60 == 0 ? 0 : 1)} мин' : '${v.round()} с';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('Интервал: $label', style: Theme.of(context).textTheme.titleMedium),
-        Slider(
-          value: v,
-          min: 30,
-          max: 1800,
-          divisions: 59,
-          onChanged: (x) => setState(() => _drag = x),
-          onChangeEnd: (x) {
-            widget.onChanged(x.round());
-            setState(() => _drag = null);
-          },
-        ),
-      ],
     );
   }
 }
