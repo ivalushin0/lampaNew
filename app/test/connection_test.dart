@@ -1,6 +1,7 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamp_app/core/effect_catalog.dart';
+import 'package:lamp_app/core/effect_info.dart';
 import 'package:lamp_app/core/lamp_client.dart';
 import 'package:lamp_app/core/transport.dart';
 import 'package:lamp_app/core/transport_demo.dart';
@@ -136,6 +137,24 @@ void main() {
     expect(lamp.effect, 6); // сразу следующий, не ждём интервал
     await c.setCycleRunning(false);
     expect(lamp.fav.startsWith('FAV 0'), isTrue);
+    c.dispose();
+  });
+
+  test('смена эффектов: выключенная лампа на «Белом свете» уходит на эффект из списка и не загорается', () async {
+    final fire = {for (final e in effectCatalog) e.id: e.category == EffectCategory.fire};
+    final lamp = DemoTransport()
+      ..effect = 0
+      ..on = false
+      ..fav = 'FAV 0 30 0 0 ${[for (final e in effectCatalog) fire[e.id]! ? '1' : '0'].join(' ')}';
+    final c = LampClient();
+    await c.connect('10.0.0.5', transport: lamp);
+    await c.setCycleRunning(true);
+    expect(lamp.effect, effectCatalog.firstWhere((e) => fire[e.id]!).id);
+    expect(lamp.on, isFalse);
+    expect(c.cyclePaused, isFalse);
+    // хозяин сам выбрал «Белый свет» - смена на паузе, и приложение это показывает
+    await c.selectEffect(0);
+    expect(c.cyclePaused, isTrue);
     c.dispose();
   });
 }

@@ -474,17 +474,30 @@ class LampClient extends ChangeNotifier {
       included = [for (var i = 0; i < included.length; i++) i < effectCatalog.length && !effectCatalog[i].isUtility];
     }
     await setCycle(CycleState(on, c.interval, c.dispersion, true, included));
-    // прошивка делает первую смену только через интервал - переключаем сразу, чтобы было видно, что работает
+    // Прошивка делает первую смену только через интервал, а на «Белом свете» не из списка не меняет эффекты вовсе.
+    // Поэтому переключаем сразу: у горящей лампы - чтобы было видно, что работает, у выключенной - если текущего
+    // эффекта нет в списке (лампа загорится уже с эффектом из списка).
     final s = state;
-    if (on && s != null && s.on) {
-      for (var i = 1; i <= included.length; i++) {
-        final id = (s.effect + i) % included.length;
-        if (included[id]) {
-          if (id != s.effect) await selectEffect(id);
-          break;
-        }
+    if (!on || s == null || !(s.on || s.effect >= included.length || !included[s.effect])) return;
+    for (var i = 1; i <= included.length; i++) {
+      final id = (s.effect + i) % included.length;
+      if (!included[id]) continue;
+      if (id == s.effect) break;
+      if (s.on) {
+        await selectEffect(id);
+      } else {
+        state = s.copyWith(effect: id);
+        notifyListeners();
+        await _send(Cmd.effect(id));
       }
+      break;
     }
+  }
+
+  /// Смена эффектов включена, но стоит на месте: прошивка не уходит с «Белого света», если его нет в списке смены.
+  bool get cyclePaused {
+    final c = cycle, s = state;
+    return c != null && s != null && c.running && s.effect == 0 && !(c.included.isNotEmpty && c.included[0]);
   }
 
   Future<void> setNetworkMode(int mode) => _send(Cmd.networkMode(mode));

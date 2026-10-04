@@ -21,10 +21,11 @@ class CycleButton extends StatelessWidget {
     if (c == null) return const SizedBox.shrink(); // старая прошивка без «Цикла»
     void open() => showCycleSheet(context);
     if (c.running) {
+      final paused = client.cyclePaused;
       return FilledButton.tonalIcon(
         onPressed: open,
-        icon: const Icon(Icons.autorenew_rounded),
-        label: Text('Смена: ${cycleIntervalLabel(c.interval)}', maxLines: 1, overflow: TextOverflow.ellipsis),
+        icon: Icon(paused ? Icons.pause_rounded : Icons.autorenew_rounded),
+        label: Text(paused ? 'Смена: пауза' : 'Смена: ${cycleIntervalLabel(c.interval)}', maxLines: 1, overflow: TextOverflow.ellipsis),
       );
     }
     return TextButton.icon(onPressed: open, icon: const Icon(Icons.autorenew_rounded), label: const Text('Смена эффектов', maxLines: 1, overflow: TextOverflow.ellipsis));
@@ -77,7 +78,11 @@ class _CycleSheet extends StatelessWidget {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Менять эффекты сами'),
-              subtitle: Text(c.running ? 'Включено, каждые ${cycleIntervalLabel(c.interval)}' : 'Выключено'),
+              subtitle: Text(client.cyclePaused
+                  ? 'Пауза: на «Белом свете» смена ждёт. Выберите любой эффект - и она продолжится'
+                  : c.running
+                      ? 'Включено, каждые ${cycleIntervalLabel(c.interval)}'
+                      : 'Выключено'),
               value: c.running,
               onChanged: client.setCycleRunning,
             ),
