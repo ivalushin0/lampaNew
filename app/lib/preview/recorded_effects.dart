@@ -72,14 +72,14 @@ class RecordedPlayer implements FrameSource {
 
   List<int> get _def => effect < index.defaults.length ? index.defaults[effect] : const [128, 128, 50];
 
-  /// Во сколько раз эффект на лампе идёт быстрее записи. Для эффектов от «Матрицы» (38) скорость в прошивке -
+  /// Во сколько раз эффект на лампе идёт быстрее записи. Для эффектов от «Матрицы» (37) скорость в прошивке -
   /// это пауза между кадрами 256 - Speed мс; у шумовых (0-11) скорость - множитель движения.
   double get _rate {
     final s = speed;
     if (s == null) return 1;
     final d = _def[1];
     double r;
-    if (effect >= 38) {
+    if (effect >= 37) {
       r = (256 - d) / (256 - s).clamp(1, 255);
     } else if (effect <= 11) {
       r = s / d.clamp(1, 255);

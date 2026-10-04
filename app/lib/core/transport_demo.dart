@@ -14,7 +14,7 @@ class DemoTransport implements LampTransport {
   String? _nonce;
   bool _authorized = false;
 
-  int effect = 87;
+  int effect = 83; // Закат
   bool on = true;
   final brightness = List<int>.filled(effectCatalog.length, 120);
   final speed = List<int>.generate(effectCatalog.length, (i) => (effectCatalog[i].speedMin + effectCatalog[i].speedMax) ~/ 2);

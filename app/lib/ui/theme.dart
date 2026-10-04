@@ -6,13 +6,13 @@ import '../core/effect_info.dart';
 Color seedColorFor(EffectInfo e, int scale) {
   if (e.scaleIsColor) return HSVColor.fromAHSV(1, scale * 3.6 % 360, 0.75, 0.9).toColor();
   switch (e.id) {
-    case 85:
+    case 81:
       return const Color(0xFFE0A060);
-    case 86:
+    case 82:
       return const Color(0xFFFF9A3C);
-    case 87:
+    case 83:
       return const Color(0xFFE0507A);
-    case 88:
+    case 84:
       return const Color(0xFFB06CFF);
     case 0:
       return const Color(0xFFFFD9A8);

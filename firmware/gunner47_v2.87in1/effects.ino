@@ -457,31 +457,6 @@ static const uint8_t hueMask[8][16] PROGMEM =
   {1 , 0 , 0 , 0 , 0 , 0 , 0 , 1 , 1 , 0 , 0 , 0 , 0 , 0 , 0 , 1  }
 };
 
-void fireRoutine(bool isColored) // <- ******* для оригинальной прошивки Gunner47 ******* (раскомментить/закоментить)
-{
-  if (loadingFlag) {
-    #if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-      if (selectedSettings){
-        setModeSettings(random8(30U) ? 1U+random8(100U) : 100U, 200U+random8(35U));
-      }
-    #endif //#if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-
-    loadingFlag = false;
-    //FastLED.clear();
-    generateLine();
-    //memset(matrixValue, 0, sizeof(matrixValue)); без очистки
-    pcnt = 0;
-  }
-  if (pcnt >= 30) {                                         // внутренний делитель кадров для поднимающегося пламени
-    shiftUp();                                              // смещение кадра вверх
-    generateLine();                                         // перерисовать новую нижнюю линию случайным образом
-    pcnt = 0;
-  }
-  //  drawFrame(pcnt, (strcmp(isColored, "C") == 0));           // прорисовка экрана
-  drawFrame(pcnt, isColored);                              // для прошивки где стоит логический параметр
-  pcnt += 25;  // делитель кадров: задает скорость подъема пламени 25/100 = 1/4
-}
-
 // Randomly generate the next line (matrix row)
 void generateLine() {
   for (uint8_t x = 0U; x < WIDTH; x++) {
@@ -2795,56 +2770,6 @@ if (xx < WIDTH && yy < HEIGHT)
   MoveFractionalNoiseY(2, 0.33);
 }
 
-void MultipleStream3() { // Fireline
-  #if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-    if (selectedSettings){
-      setModeSettings(1U+random8(26U), 180U+random8(45U));
-    }
-  #endif //#if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-
-  blurScreen(20); // без размытия как-то пиксельно, по-моему...
-  //dimAll(160); // < -- затухание эффекта для последующего кадров
-  dimAll(255U - modes[currentMode].Scale * 2);
-  for (uint8_t i = 1; i < WIDTH; i += 3) {
-    leds[XY( i, CENTER_Y_MINOR)] += CHSV(i * 2 , 255, 255);
-  }
-  // Noise
-  noise32_x[0] += 3000;
-  noise32_y[0] += 3000;
-  noise32_z[0] += 3000;
-  scale32_x[0] = 8000;
-  scale32_y[0] = 8000;
-  FillNoise(0);
-  MoveFractionalNoiseY(3);
-  MoveFractionalNoiseX(3);
-}
-
-void MultipleStream5() { // Fractorial Fire
-  #if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-    if (selectedSettings){
-      setModeSettings(1U+random8(26U), 180U+random8(45U));
-    }
-  #endif //#if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-
-  blurScreen(20); // без размытия как-то пиксельно, по-моему...
-  //dimAll(140); // < -- затухание эффекта для последующего кадрв
-  dimAll(255U - modes[currentMode].Scale * 2);
-  for (uint8_t i = 1; i < WIDTH; i += 2) {
-    leds[XY( i, HEIGHT - 1)] += CHSV(i * 2, 255, 255);
-  }
-  // Noise
-  noise32_x[0] += 3000;
-  noise32_y[0] += 3000;
-  noise32_z[0] += 3000;
-  scale32_x[0] = 8000;
-  scale32_y[0] = 8000;
-  FillNoise(0);
-  //MoveX(1);
-  //MoveY(1);
-  MoveFractionalNoiseY(2, 1);
-  MoveFractionalNoiseX(2);
-}
-
 void MultipleStream4() { // Comet
   //dimAll(184); // < -- затухание эффекта для последующего кадрв
   dimAll(255U - modes[currentMode].Scale * 2);
@@ -4487,175 +4412,10 @@ void WaveRoutine() {
 //uint8_t fire18heat[NUM_LEDS]; будем использовать вместо него ledsbuff[NUM_LEDS].r
 // this finds the right index within a serpentine matrix
 
-void Fire2018_2() {
-//  const uint8_t CENTER_Y_MAJOR =  HEIGHT / 2 + (HEIGHT % 2);
-//  const uint8_t CENTER_X_MAJOR =  WIDTH / 2  + (WIDTH % 2) ;
-
-  #if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-    if (selectedSettings){
-      setModeSettings(1U+random8(50U), 195U+random8(44U));
-    }
-  #endif //#if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-
-
-  // some changing values
-  uint16_t ctrl1 = inoise16(11 * millis(), 0, 0);
-  uint16_t ctrl2 = inoise16(13 * millis(), 100000, 100000);
-  uint16_t  ctrl = ((ctrl1 + ctrl2) / 2);
-
-  // parameters for the heatmap
-  uint16_t speed = 25;
-  noise32_x[0] = 3 * ctrl * speed;
-  noise32_y[0] = 20 * millis() * speed;
-  noise32_z[0] = 5 * millis() * speed ;
-  scale32_x[0] = ctrl1 / 2;
-  scale32_y[0] = ctrl2 / 2;
-
-  //calculate the noise data
-  uint8_t layer = 0;
-
-  for (uint8_t i = 0; i < WIDTH; i++) {
-    uint32_t ioffset = scale32_x[layer] * (i - CENTER_X_MAJOR);
-    for (uint8_t j = 0; j < HEIGHT; j++) {
-      uint32_t joffset = scale32_y[layer] * (j - CENTER_Y_MAJOR);
-      uint16_t data = ((inoise16(noise32_x[layer] + ioffset, noise32_y[layer] + joffset, noise32_z[layer])) + 1);
-      noise3d[layer][i][j] = data >> 8;
-    }
-  }
-
-  // parameters for te brightness mask
-  speed = 20;
-  noise32_x[1] = 3 * ctrl * speed;
-  noise32_y[1] = 20 * millis() * speed;
-  noise32_z[1] = 5 * millis() * speed ;
-  scale32_x[1] = ctrl1 / 2;
-  scale32_y[1] = ctrl2 / 2;
-
-  //calculate the noise data
-  layer = 1;
-  for (uint8_t i = 0; i < WIDTH; i++) {
-    uint32_t ioffset = scale32_x[layer] * (i - CENTER_X_MAJOR);
-    for (uint8_t j = 0; j < HEIGHT; j++) {
-      uint32_t joffset = scale32_y[layer] * (j - CENTER_Y_MAJOR);
-      uint16_t data = ((inoise16(noise32_x[layer] + ioffset, noise32_y[layer] + joffset, noise32_z[layer])) + 1);
-      noise3d[layer][i][j] = data >> 8;
-    }
-  }
-
-  // draw lowest line - seed the fire
-  for (uint8_t x = 0; x < WIDTH; x++) {
-    ledsbuff[XY(x, HEIGHT - 1)].r =  noise3d[0][WIDTH - 1 - x][CENTER_Y_MAJOR - 1]; // хз, почему взято с середины. вожможно, нужно просто с 7 строки вне зависимости от высоты матрицы
-  }
-
-
-  //copy everything one line up
-  for (uint8_t y = 0; y < HEIGHT - 1; y++) {
-    for (uint8_t x = 0; x < WIDTH; x++) {
-      ledsbuff[XY(x, y)].r = ledsbuff[XY(x, y + 1)].r;
-    }
-  }
-
-  //dim
-  for (uint8_t y = 0; y < HEIGHT - 1; y++) {
-    for (uint8_t x = 0; x < WIDTH; x++) {
-      uint8_t dim = noise3d[0][x][y];
-      // high value = high flames
-      dim = dim / 1.7;
-      dim = 255 - dim;
-      ledsbuff[XY(x, y)].r = scale8(ledsbuff[XY(x, y)].r , dim);
-    }
-  }
-
-  for (uint8_t y = 0; y < HEIGHT; y++) {
-    for (uint8_t x = 0; x < WIDTH; x++) {
-      // map the colors based on heatmap
-      //leds[XY(x, HEIGHT - 1 - y)] = CRGB( ledsbuff[XY(x, y)].r, 1 , 0);
-      //leds[XY(x, HEIGHT - 1 - y)] = CRGB( ledsbuff[XY(x, y)].r, ledsbuff[XY(x, y)].r * 0.153, 0);// * 0.153 - лучший оттенок
-      leds[XY(x, HEIGHT - 1 - y)] = CRGB( ledsbuff[XY(x, y)].r, (float)ledsbuff[XY(x, y)].r * modes[currentMode].Scale * 0.01, 0);
-      
-
-      //пытался понять, как регулировать оттенок пламени...
-      //  if (modes[currentMode].Scale > 50)
-      //    leds[XY(x, HEIGHT - 1 - y)] = CRGB( ledsbuff[XY(x, y)].r, ledsbuff[XY(x, y)].r * (modes[currentMode].Scale % 50)  * 0.051, 0);
-      //  else
-      //    leds[XY(x, HEIGHT - 1 - y)] = CRGB( ledsbuff[XY(x, y)].r, 1 , ledsbuff[XY(x, y)].r * modes[currentMode].Scale * 0.051);
-      //примерно понял
-   
-      // dim the result based on 2nd noise layer
-      leds[XY(x, HEIGHT - 1 - y)].nscale8(noise3d[1][x][y]);
-    }
-  }
-
-}
-
 // ============= ЭФФЕКТ ОГОНЬ 2012 ===============
 // там выше есть его копии для эффектов Водопад и Водопад 4 в 1
 // по идее, надо бы объединить и оптимизировать, но мелких отличий довольно много
 // based on FastLED example Fire2012WithPalette: https://github.com/FastLED/FastLED/blob/master/examples/Fire2012WithPalette/Fire2012WithPalette.ino
-
-void fire2012again()
-{
-  if (loadingFlag)
-  {
-    loadingFlag = false;
-    #if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-      if (selectedSettings){
-        uint8_t tmp = 17U+random8(55U);
-        if (tmp>22) tmp += 28;
-        setModeSettings(tmp, 185U+random8(50U));
-      }
-    #endif //#if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-
-    if (modes[currentMode].Scale > 100) modes[currentMode].Scale = 100; // чтобы не было проблем при прошивке без очистки памяти
-    if (modes[currentMode].Scale > 50) 
-      //fire_p = firePalettes[(int)((float)modes[currentMode].Scale/12)];
-      //fire_p = firePalettes[(uint8_t)((modes[currentMode].Scale % 50)/5.56F)];
-      curPalette = firePalettes[(uint8_t)((modes[currentMode].Scale - 50)/50.0F * ((sizeof(firePalettes)/sizeof(TProgmemRGBPalette16 *))-0.01F))];
-    else
-      curPalette = palette_arr[(uint8_t)(modes[currentMode].Scale/50.0F * ((sizeof(palette_arr)/sizeof(TProgmemRGBPalette16 *))-0.01F))];
-  }
-  
-#if HEIGHT/6 > 6
-  #define FIRE_BASE 6
-#else
-  #define FIRE_BASE HEIGHT/6+1
-#endif
-  // COOLING: How much does the air cool as it rises?
-  // Less cooling = taller flames.  More cooling = shorter flames.
-  #define cooling 70U
-  // SPARKING: What chance (out of 255) is there that a new spark will be lit?
-  // Higher chance = more roaring fire.  Lower chance = more flickery fire.
-  #define sparking 130U
-  // SMOOTHING; How much blending should be done between frames
-  // Lower = more blending and smoother flames. Higher = less blending and flickery flames
-  #define fireSmoothing 80U
-  // Add entropy to random number generator; we use a lot of it.
-  random16_add_entropy(random(256));
-
-  // Loop for each column individually
-  for (uint8_t x = 0; x < WIDTH; x++) {
-    // Step 1.  Cool down every cell a little
-    for (uint8_t i = 0; i < HEIGHT; i++) {
-      noise3d[0][x][i] = qsub8(noise3d[0][x][i], random(0, ((cooling * 10) / HEIGHT) + 2));
-    }
-
-    // Step 2.  Heat from each cell drifts 'up' and diffuses a little
-    for (uint8_t k = HEIGHT - 1; k > 0; k--) { // fixed by SottNick
-      noise3d[0][x][k] = (noise3d[0][x][k - 1] + noise3d[0][x][k - 1] + noise3d[0][x][wrapY(k - 2)]) / 3; // fixed by SottNick
-    }
-
-    // Step 3.  Randomly ignite new 'sparks' of heat near the bottom
-    if (random8() < sparking) {
-      uint8_t j = random8(FIRE_BASE);
-      noise3d[0][x][j] = qadd8(noise3d[0][x][j], random(160, 255));
-    }
-
-    // Step 4.  Map from heat cells to LED colors
-    // Blend new data with previous frame. Average data between neighbouring pixels
-    for (uint8_t y = 0; y < HEIGHT; y++)
-      nblend(leds[XY(x,y)], ColorFromPalette(*curPalette, ((noise3d[0][x][y]*0.7) + (noise3d[0][wrapX(x+1)][y]*0.3))), fireSmoothing);
-  }
-}
 
 // ============= ЭФФЕКТЫ ОСАДКИ / ТУЧКА В БАНКЕ / ГРОЗА В БАНКЕ ===============
 // https://github.com/marcmerlin/FastLED_NeoMatrix_SmartMatrix_LEDMatrix_GFX_Demos/blob/master/FastLED/Sublime_Demos/Sublime_Demos.ino
@@ -8760,105 +8520,6 @@ void wu_pixel_maxV(int16_t item){
   }  
 }
       
-void execStringsFlame(){ // внимание! эффект заточен на бегунок Масштаб с диапазоном от 0 до 255
-  int16_t i,j;
-  if (loadingFlag){ 
-    #if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-      #ifdef USE_BLYNK
-      if (selectedSettings){
-        setModeSettings(1U+random8(100U), 20U+random8(236U)); // у Блинка бегунок Масштаб всегда от 1 до 100
-      }
-      #else
-      if (selectedSettings){
-        setModeSettings(1U+random8(255U), 20U+random8(236U)); // на свякий случай пусть будет от 1 до 255, а не от нуля
-      }
-      #endif
-    #endif //#if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
-
-    loadingFlag = false;
-    enlargedObjectNUM = (modes[currentMode].Speed - 1U) / 254.0 * (trackingOBJECT_MAX_COUNT - 1U) + 1U;
-    if (enlargedObjectNUM > enlargedOBJECT_MAX_COUNT) enlargedObjectNUM = enlargedOBJECT_MAX_COUNT;
-    if (currentMode >= EFF_MATRIX) {
-      ff_x = WIDTH * 2.4;
-      enlargedObjectNUM = (ff_x > enlargedOBJECT_MAX_COUNT) ? enlargedOBJECT_MAX_COUNT : ff_x;
-    }
- 
-    hue = map8(myScale8(modes[currentMode].Scale+3U),3,10); // минимальная живучесть/высота языка пламени ...ttl
-    hue2 = map8(myScale8(modes[currentMode].Scale+3U),6,31); // максимальная живучесть/высота языка пламени ...ttl
-    for (i = 0; i < trackingOBJECT_MAX_COUNT; i++) // чистим массив объектов от того, что не похоже на языки пламени
-      if (trackingObjectState[i] > 30U || trackingObjectPosY[i] >= HEIGHT || trackingObjectPosX[i] >= WIDTH || trackingObjectPosY[i] <= 0){
-        trackingObjectHue[i] = 0U;
-        trackingObjectState[i] = random8(20);
-      }
-    for (i=0; i < WIDTH; i++) // заполняем массив изображения из массива leds обратным преобразованием, которое нихрена не работает
-      for (j=0; j < HEIGHT; j++ ) {
-        CHSV tHSV = rgb2hsv_approximate(leds[XY(i,j)]);
-        noise3d[0][i][j] = tHSV.hue;
-        if (tHSV.val > 100U){ // такая защита от пересвета более-менее достаточна
-          shiftValue[j] = tHSV.sat;
-          if (tHSV.sat < 100U) // для перехода с очень тусклых эффектов, использующих заливку белым или почти белым светом
-            noise3d[1][i][j] = tHSV.val / 3U;
-          else
-            noise3d[1][i][j] = tHSV.val - 32U;
-        }
-        else
-          noise3d[1][i][j] = 0U;
-          
-        //CRGB tRGB = leds[XY(i,j)];
-        //if (tRGB.r + tRGB.g + tRGB.b < 100U) // не пригодилось
-        //  noise3d[1][i][j] = 0U;
-      }
-  }
-
-  // угасание предыдущего кадра
-  for (i=0; i < WIDTH; i++)
-    for (j=0; j < HEIGHT; j++ )
-      noise3d[1][i][j] = (uint16_t)noise3d[1][i][j] * 237U >> 8;
-
-  // цикл перебора языков пламени
-  for (i=0; i < enlargedObjectNUM; i++) {
-    if (trackingObjectState[i]) { // если ещё не закончилась его жизнь
-      wu_pixel_maxV(i);
-
-      j = trackingObjectState[i];
-      trackingObjectState[i]--;
-
-      trackingObjectPosX[i] += trackingObjectSpeedX[i];
-      trackingObjectPosY[i] += trackingObjectSpeedY[i];
-
-      trackingObjectHue[i] = (trackingObjectState[i] * trackingObjectHue[i] + j / 2) / j;
-
-      // если вышел за верхнюю границу или потух, то и жизнь закончилась
-      if (trackingObjectPosY[i] >= HEIGHT || trackingObjectHue[i] < 2U)
-        trackingObjectState[i] = 0;
-
-      // если вылез за край матрицы по горизонтали, перекинем на другую сторону
-      if (trackingObjectPosX[i] < 0)
-        trackingObjectPosX[i] += WIDTH;
-      else if (trackingObjectPosX[i] >= WIDTH)
-        trackingObjectPosX[i] -= WIDTH;
-    }
-    else{ // если жизнь закончилась, перезапускаем
-      trackingObjectState[i] = random8(hue, hue2);
-      trackingObjectShift[i] = (uint8_t)(254U + modes[currentMode].Scale + random8(20U)); // 254 - это шаг в обратную сторону от выбранного пользователем оттенка (стартовый оттенок диапазона)
-                                                                                          // 20 - это диапазон из градиента цвета от выбранного пользователем оттенка (диапазон от 254 до 254+20)
-      trackingObjectPosX[i] = (float)random(WIDTH * 255U) / 255.;
-      trackingObjectPosY[i] = -.9;
-      trackingObjectSpeedX[i] = (float)(FLAME_MIN_DX + random8(FLAME_MAX_DX-FLAME_MIN_DX)) / 256.;
-      trackingObjectSpeedY[i] = (float)(FLAME_MIN_DY + random8(FLAME_MAX_DY-FLAME_MIN_DY)) / 256.;
-      trackingObjectHue[i] = FLAME_MIN_VALUE + random8(FLAME_MAX_VALUE - FLAME_MIN_VALUE + 1U);
-      //saturation = 255U;
-    }
-  }
-
-  //выводим кадр на матрицу
-  for (i=0; i<WIDTH; i++)
-    for (j=0; j<HEIGHT; j++)
-      //hsv2rgb_spectrum(CHSV(noise3d[0][i][j], shiftValue[j], noise3d[1][i][j] * 1.033), leds[XY(i,j)]); // 1.033 - это коэффициент нормализации яркости (чтобы чутка увеличить яркость эффекта в целом)
-      hsv2rgb_spectrum(CHSV(noise3d[0][i][j], shiftValue[j], noise3d[1][i][j]), leds[XY(i,j)]);
-}
-
-
 // ============= Эффект Огонь 2021 ===============
 // (c) SottNick
 // На основе алгоритма https://editor.soulmatelights.com/gallery/546-fire
@@ -8866,7 +8527,11 @@ void execStringsFlame(){ // внимание! эффект заточен на �
 
 #define FIXED_SCALE_FOR_Y 4U // менять нельзя. корректировка скорости ff_x =... подогнана под него
 
-void Fire2021Routine(){
+// Форма пламени у огней на ядре «Огня 2021»
+#define FIRE_SHAPE_BOTTOM   (0U)   // обычный огонь: языки снизу вверх
+#define FIRE_SHAPE_FLOATING (1U)   // парящий: пламя начинается с четверти высоты, под ним тлеют угли
+#define FIRE_SHAPE_CROWN    (2U)   // верховой: языки свисают сверху вниз, как огонь по кронам
+static void fire2021Core(uint8_t shape){
   if (loadingFlag){ 
     #if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
       if (selectedSettings){
@@ -8906,22 +8571,35 @@ void Fire2021Routine(){
     deltaHue2 = 0.7 * deltaHue2 * deltaHue2 + 31.3; // высота языков пламени (масштаб шума Перлина)
   }
   
+  const uint8_t base = shape == FIRE_SHAPE_FLOATING ? HEIGHT / 4U : 0U; // с какой высоты начинается пламя
+  const uint8_t span = HEIGHT - base;
   ff_y += step; //static uint32_t t += speed;
   for (byte x = 0; x < WIDTH; x++) {
     for (byte y = 0; y < HEIGHT; y++) {
-      int16_t Bri = inoise8(x * deltaValue, (y * deltaHue2) - ff_y, ff_z) - (y * (255 / HEIGHT));
+      const uint8_t ty = shape == FIRE_SHAPE_CROWN ? HEIGHT - 1U - y : y; // куда рисовать: у верхового всё перевёрнуто
+      if (y < base) { // угли под парящим пламенем: тусклое медленное тление
+        uint8_t glow = inoise8(x * deltaValue, ff_y / 4U, ff_z) / 4U;
+        nblend(leds[XY(x, ty)], ColorFromPalette(*curPalette, glow, glow), pcnt);
+        continue;
+      }
+      const uint8_t yy = y - base;
+      int16_t Bri = inoise8(x * deltaValue, (yy * deltaHue2) - ff_y, ff_z) - (yy * (255 / span));
       byte Col = Bri;//inoise8(x * deltaValue, (y * deltaValue) - ff_y, ff_z) - (y * (255 / HEIGHT));
       if (Bri < 0) 
         Bri = 0; 
       if (Bri != 0) 
         Bri = 256 - (Bri * 0.2);
       //leds[XY(x, y)] = ColorFromPalette(*curPalette, Col, Bri);
-      nblend(leds[XY(x, y)], ColorFromPalette(*curPalette, Col, Bri), pcnt);
+      nblend(leds[XY(x, ty)], ColorFromPalette(*curPalette, Col, Bri), pcnt);
     }
   }
   if (!random8())
     ff_z++;
 }
+
+void Fire2021Routine(){ fire2021Core(FIRE_SHAPE_BOTTOM); }
+void fireFloatingRoutine(){ fire2021Core(FIRE_SHAPE_FLOATING); } // Парящий огонь
+void fireCrownRoutine(){ fire2021Core(FIRE_SHAPE_CROWN); }       // Верховой огонь
 
 
 

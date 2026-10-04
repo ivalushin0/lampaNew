@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/effect_catalog.dart';
 import '../core/lamp_client.dart';
 import '../preview/effect_preview.dart';
 import 'lamp_scope.dart';
@@ -59,7 +60,7 @@ class LampTab extends StatelessWidget {
           children: [
             IconButton.filledTonal(
               tooltip: 'Предыдущий',
-              onPressed: s == null ? null : () => client.selectEffect((e.id - 1 + 91) % 91),
+              onPressed: s == null ? null : () => client.selectEffect((e.id - 1 + _selectable) % _selectable),
               icon: const Icon(Icons.skip_previous_rounded),
             ),
             const SizedBox(width: 12),
@@ -71,7 +72,7 @@ class LampTab extends StatelessWidget {
             const SizedBox(width: 12),
             IconButton.filledTonal(
               tooltip: 'Следующий',
-              onPressed: s == null ? null : () => client.selectEffect((e.id + 1) % 91),
+              onPressed: s == null ? null : () => client.selectEffect((e.id + 1) % _selectable),
               icon: const Icon(Icons.skip_next_rounded),
             ),
           ],
@@ -127,6 +128,9 @@ class LampTab extends StatelessWidget {
     );
   }
 }
+
+/// Сколько эффектов перебирают кнопки «назад» и «вперёд»: все, кроме часов и бегущей строки.
+final _selectable = effectCatalog.where((e) => !e.isUtility).length;
 
 /// Пока нет связи с лампой, управление приглушено и не нажимается (баннер сверху объясняет почему).
 class _Dim extends StatelessWidget {

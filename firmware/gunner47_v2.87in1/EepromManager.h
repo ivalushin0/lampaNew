@@ -87,11 +87,15 @@
                                                             // начальный адрес в EEPROM памяти для записи настроек режима избранных эффектов
 #define EEPROM_FAVORITES_START_ADDRESS       (EEPROM_MODES_START_ADDRESS+MODE_AMOUNT*EEPROM_MODE_STRUCT_SIZE+1)       
                                                             // общий размер используемой EEPROM памяти (сумма всех хранимых настроек + 1 байт) 
-#define EEPROM_AUTH_ADDRESS                  (EEPROM_FAVORITES_START_ADDRESS+MODE_AMOUNT+7)   // адрес в EEPROM памяти для записи ключа доступа (метка + 32 байта), см. AuthManager.h
+// Пароль и облако закреплены на прежних адресах (так было при 93 эффектах): при изменении числа эффектов
+// они остаются на месте, и после обновления не нужно заново задавать пароль и токен Google Home.
+#define EEPROM_AUTH_ADDRESS                  (430U)        // адрес в EEPROM памяти для записи ключа доступа (метка + 32 байта), см. AuthManager.h
 #define EEPROM_CLOUD_ADDRESS                 (EEPROM_AUTH_ADDRESS+33U)     // адрес облака и токен для Google Home (метка + 100 + 65 байт), см. cloud.ino
 #define EEPROM_TOTAL_BYTES_USED              (EEPROM_CLOUD_ADDRESS+166U)
 
-#define EEPROM_FIRST_RUN_MARK                (25U)          // число-метка, если ещё не записно в EEPROM_FIRST_RUN_ADDRESS, значит нужно проинициализировать EEPROM и записать все первоначальные настройки
+#define EEPROM_FIRST_RUN_MARK                (26U)          // число-метка, если ещё не записно в EEPROM_FIRST_RUN_ADDRESS, значит нужно проинициализировать EEPROM и записать все первоначальные настройки
+#define EEPROM_PREV_RUN_MARK                 (25U)          // прошлая раскладка: 93 эффекта, пароль и облако на тех же адресах, будильники и прочие настройки совместимы
+static_assert(EEPROM_FAVORITES_START_ADDRESS + 6 + MODE_AMOUNT <= EEPROM_AUTH_ADDRESS, "список «Цикла» заходит на область пароля");
 #define EEPROM_WRITE_DELAY                   (30000UL)      // отсрочка записи в EEPROM после последнего изменения хранимых настроек, позволяет уменьшить количество операций записи в EEPROM
 
 class EepromManager
@@ -110,7 +114,21 @@ class EepromManager
       delay(50);
 
       // записываем в EEPROM начальное состояние настроек, если их там ещё нет
-      if (EEPROM.read(EEPROM_FIRST_RUN_ADDRESS) != EEPROM_FIRST_RUN_MARK)
+      const uint8_t oldMark = EEPROM.read(EEPROM_FIRST_RUN_ADDRESS);
+      if (oldMark == EEPROM_PREV_RUN_MARK)
+      {
+        // обновление с прошлой раскладки: изменилось только число эффектов. Настройки эффектов, «Цикл» и текущий
+        // эффект - заново, а пароль, облако, будильники, режим сети и прочее остаются как были
+        restoreDefaultSettings();
+        EEPROM.write(EEPROM_FIRST_RUN_ADDRESS, EEPROM_FIRST_RUN_MARK);
+        EEPROM.write(EEPROM_CURRENT_MODE_ADDRESS, 0);
+        for (uint8_t i = 0; i < MODE_AMOUNT; i++)
+        {
+          EEPROM.put(EEPROM_MODES_START_ADDRESS + EEPROM_MODE_STRUCT_SIZE * i, modes[i]);
+        }
+        saveFavoritesSettings(); // там уже есть EEPROM.commit();
+      }
+      else if (oldMark != EEPROM_FIRST_RUN_MARK)
       {
         restoreDefaultSettings(); // а почему бы нам не восстановить настройки по умолчанию в этом месте?
 

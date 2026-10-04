@@ -63,7 +63,7 @@ assert.equal(await r.text(), '');
 let q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
 assert.equal(q.payload.devices.lamp1.online, true);
 assert.equal(q.payload.devices.lamp1.on, false);
-assert.equal(q.payload.devices.lamp1.currentModeSettings.effect, 'e42');
+assert.equal(q.payload.devices.lamp1.currentModeSettings.effect, 'e46'); // в прошивке 42, ключ Google прежний
 
 ex = await google('action.devices.EXECUTE', {
   commands: [{ devices: [{ id: 'lamp1' }], execution: [
@@ -76,7 +76,7 @@ ex = await google('action.devices.EXECUTE', {
 assert.equal(ex.payload.commands[0].status, 'SUCCESS');
 // лампа ещё выключена: её состояние пришло до выполнения команд и не должно затереть результат команды
 r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 42 128 200 50 0 1 1 0 1 21:00:00' });
-assert.deepEqual((await r.text()).split('\n'), ['BRI128', 'EFF86', 'BRI128', 'EFF1', 'SCA63', 'SPD255', 'BRI128', 'P_ON']);
+assert.deepEqual((await r.text()).split('\n'), ['BRI128', 'EFF82', 'BRI128', 'EFF1', 'SCA63', 'SPD255', 'BRI128', 'P_ON']);
 q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
 assert.equal(q.payload.devices.lamp1.on, true);
 assert.equal(q.payload.devices.lamp1.brightness, 50);
@@ -101,7 +101,7 @@ assert.equal(q.payload.devices.lamp1.on, false);
 {
   const sync = await google('action.devices.SYNC');
   const settings = sync.payload.devices[0].attributes.availableModes[0].settings;
-  assert.equal(settings.length, 91);
+  assert.equal(settings.length, 87);
   const names = settings.flatMap((x) => x.setting_values.find((v) => v.lang === 'ru').setting_synonym);
   assert.equal(new Set(names).size, names.length);
   assert.equal(settings.find((x) => x.setting_values[0].setting_synonym.includes('лава')).setting_name, 'e5');
@@ -152,10 +152,18 @@ r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer
 assert.deepEqual((await r.text()).split('\n'), ['EFF1', 'SCA1', 'SPD255', 'BRI128']);
 
 // на эффекте (не «Цвет») цвет в Google не передаётся
-await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 86 128 200 50 1 1 1 0 1 21:00:07' });
+await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 82 128 200 50 1 1 1 0 1 21:00:07' });
 q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
 assert.equal(q.payload.devices.lamp1.color, undefined);
 assert.equal(q.payload.devices.lamp1.currentModeSettings.effect, 'e86');
+
+// ключ убранного эффекта (e42, старый «Огонь») включает «Огонь 2021» - в прошивке он 18
+await google('action.devices.EXECUTE', { commands: [{ devices: [{ id: 'lamp1' }], execution: [{ command: 'action.devices.commands.SetModes', params: { updateModeSettings: { effect: 'e42' } } }] }] });
+r = await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 82 128 200 50 1 1 1 0 1 21:00:08' });
+assert.deepEqual((await r.text()).split('\n'), ['EFF18', 'BRI128']);
+await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret' }, body: 'CURR 18 128 200 50 1 1 1 0 1 21:00:09' });
+q = await google('action.devices.QUERY', { devices: [{ id: 'lamp1' }] });
+assert.equal(q.payload.devices.lamp1.currentModeSettings.effect, 'e19');
 
 await google('action.devices.DISCONNECT');
 assert.equal((await call('/fulfillment', { method: 'POST', headers: { authorization: 'Bearer ' + tok.access_token }, body: '{}' })).status, 401);

@@ -107,11 +107,11 @@ void main() {
         async.elapse(const Duration(seconds: 2));
         final now = lamp.effect;
         expect(now, isNot(before));
-        expect(now, lessThan(91)); // часы и бегущая строка не выбираются
+        expect(now, lessThan(87)); // часы и бегущая строка не выбираются
         expect(lamp.brightness[now], 77); // яркость, выставленная хозяином, сохраняется
         expect(c.state!.brightness, 77);
         expect(c.state!.effect, now);
-        if (now >= 85) {
+        if (now >= 81) {
           final e = effectCatalog[now];
           final spd = int.parse(lamp.sent.firstWhere((s) => s.startsWith('SPD')).substring(3));
           expect(spd, inInclusiveRange(e.speedMin, e.speedMax));

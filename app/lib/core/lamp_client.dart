@@ -433,8 +433,8 @@ class LampClient extends ChangeNotifier {
       state = state?.copyWith(brightness: brightness);
       await _send(Cmd.brightness(brightness));
     }
-    if (e.id >= 85) {
-      // у мягких эффектов (85-90) в прошивке нет своих случайных настроек: RND_1 осталась бы невыполненной
+    if (e.id >= 81) {
+      // у мягких эффектов (81-86) в прошивке нет своих случайных настроек: RND_1 осталась бы невыполненной
       // и сработала бы на следующем выбранном эффекте - выбираем сами в пределах эффекта
       await _send(Cmd.speed(e.speedMin + _random.nextInt(e.speedMax - e.speedMin + 1)));
       await _send(Cmd.scale(e.scaleMin + _random.nextInt(e.scaleMax - e.scaleMin + 1)));

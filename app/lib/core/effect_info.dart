@@ -29,5 +29,5 @@ class EffectInfo {
   final EffectCategory category;
 
   /// Бегущая строка и часы управляются отдельными командами, а не выбором из списка.
-  bool get isUtility => id >= 91;
+  bool get isUtility => id >= 87;
 }
