@@ -12,7 +12,7 @@ const List<EffectInfo> effectCatalog = [
   EffectInfo(7, 'Радуга 3D', 1, 70, 1, 100, false, EffectCategory.smooth),
   EffectInfo(8, 'Павлин', 1, 15, 1, 30, false, EffectCategory.smooth),
   EffectInfo(9, 'Зебра', 1, 30, 7, 40, false, EffectCategory.smooth),
-  EffectInfo(10, 'Лес', 2, 30, 70, 100, false, EffectCategory.fire),
+  EffectInfo(10, 'Лес', 2, 30, 70, 100, false, EffectCategory.smooth),
   EffectInfo(11, 'Океан', 2, 15, 4, 30, false, EffectCategory.weather),
   EffectInfo(12, 'Мячики', 1, 255, 1, 100, false, EffectCategory.motion),
   EffectInfo(13, 'Мячики без границ', 1, 255, 1, 100, false, EffectCategory.motion),

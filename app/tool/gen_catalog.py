@@ -22,9 +22,9 @@ assert len(entries) == 89, len(entries)
 def cat(i):
     if i in (0, 1, 2): return 'color'
     if i in (81, 82, 83, 85, 86): return 'calm'
-    if i in (18, 38, 39, 40, 41, 42, 57, 58, 10): return 'fire'
+    if i in (18, 38, 39, 40, 41, 42, 57, 58): return 'fire'
     if i in (36, 43, 44, 45, 69, 70, 71, 72, 73, 74, 11, 19, 65): return 'weather'
-    if i in (3, 4, 5, 6, 7, 8, 9, 20, 31, 32, 33, 34, 35, 27, 30, 62, 63, 64, 29, 28, 16, 17): return 'smooth'
+    if i in (3, 4, 5, 6, 7, 8, 9, 20, 31, 32, 33, 34, 35, 27, 30, 62, 63, 64, 29, 28, 16, 17, 10): return 'smooth'
     if i in (46, 47, 48, 49, 67): return 'pulse'
     if i in (12, 13, 14, 15, 21, 22, 23, 24, 25, 26, 50, 51, 52, 53, 54, 55, 56, 59, 60, 61, 75, 76, 77, 78, 79, 80, 84, 37, 66, 68): return 'motion'
     return 'other'

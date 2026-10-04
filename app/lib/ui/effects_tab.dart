@@ -82,6 +82,7 @@ class _EffectsTabState extends State<EffectsTab> {
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
+                        showCheckmark: false, // галочка рисуется поверх иконки - выбор и так виден по заливке
                         avatar: Icon(c.icon, size: 18),
                         label: Text(c.title),
                         selected: _category == c,

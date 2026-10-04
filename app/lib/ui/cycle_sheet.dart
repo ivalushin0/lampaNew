@@ -110,6 +110,7 @@ class _CycleSheet extends StatelessWidget {
                 for (final cat in EffectCategory.values)
                   if (effects.any((e) => e.category == cat))
                     FilterChip(
+                      showCheckmark: false, // галочка рисуется поверх иконки - выбор и так виден по заливке
                       avatar: Icon(cat.icon, size: 18),
                       label: Text(cat.title),
                       selected: allIn(effects.where((e) => e.category == cat)),
