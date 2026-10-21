@@ -157,4 +157,17 @@ void main() {
     expect(c.cyclePaused, isTrue);
     c.dispose();
   });
+
+  test('поворот картинки: читается при подключении, влево от нуля - последний столбец', () async {
+    final lamp = DemoTransport();
+    final c = LampClient();
+    await c.connect('10.0.0.5', transport: lamp);
+    expect(c.rotation, 0);
+    expect(c.rotationColumns, 16);
+    c.setRotation(-1);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(lamp.rotation, 15);
+    expect(c.rotation, 15);
+    c.dispose();
+  });
 }

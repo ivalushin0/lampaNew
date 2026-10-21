@@ -180,6 +180,10 @@ class Cmd {
   static String timerSet(bool running, int seconds) => 'TMR_SET ${running ? 1 : 0} 0 $seconds';
   static const cycleGet = 'FAV_GET';
 
+  /// Поворот картинки вокруг цилиндра на [columns] столбцов матрицы. Ответ: "ROT <столбцы> <всего столбцов>".
+  static String rotation(int columns) => 'ROT $columns';
+  static const rotationGet = 'ROT';
+
   /// Ручная установка времени: день недели 1 (пн) .. 7 (вс). Работает, если в прошивке включён USE_MANUAL_TIME_SETTING.
   static String setTime(DateTime t) => 'TXT-time=${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')} ${t.weekday}';
   static String networkMode(int mode) => 'TXT-esp_mode=$mode';

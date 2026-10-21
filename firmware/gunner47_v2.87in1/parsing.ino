@@ -734,6 +734,19 @@ void processInputBuffer(char *inputBuffer, char *outputBuffer, bool generateOutp
     {
       fwCommand(inputBuffer);
     }
+    else if (!strncmp_P(inputBuffer, PSTR("ROT"), 3)) // поворот картинки вокруг цилиндра: "ROT" - узнать, "ROT n" - задать (0..WIDTH-1)
+    {
+      if (inputBuffer[3] == ' ')
+      {
+        const int16_t r = atoi(&inputBuffer[4]);
+        lampRotation = r >= 0 && r < WIDTH ? (uint8_t)r : 0U;
+        EEPROM.write(EEPROM_ROTATION_ADDRESS, lampRotation); // запишется вместе с остальными настройками через EEPROM_WRITE_DELAY
+        settChanged = true;
+        eepromTimeout = millis();
+        if (ONflag) FastLED.show();                          // сразу видно при ползунке, даже у эффектов с редкими кадрами
+      }
+      sprintf_P(inputBuffer, PSTR("ROT %u %u"), lampRotation, WIDTH);
+    }
     else if (!strncmp_P(inputBuffer, PSTR("VER"), 3)) // версия прошивки для приложения
     {
       strcpy_P(inputBuffer, PSTR("VER " FIRMWARE_VERSION));

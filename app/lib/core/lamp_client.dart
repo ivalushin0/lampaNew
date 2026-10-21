@@ -58,6 +58,10 @@ class LampClient extends ChangeNotifier {
 
   /// Версия прошивки лампы (команда VER); null - старая прошивка без этой команды.
   String? firmwareVersion;
+
+  /// Поворот картинки вокруг лампы в столбцах матрицы (0..[rotationColumns]-1); null - прошивка не умеет.
+  int? rotation;
+  int rotationColumns = 16;
   int _missed = 0;
 
   bool get isDemo => host == demoHost;
@@ -244,6 +248,7 @@ class LampClient extends ChangeNotifier {
     if (v != null) {
       firmwareVersion = v.substring(4).trim();
       notifyListeners();
+      await _send(Cmd.rotationGet, expect: 'ROT '); // у старой прошивки команды нет - ползунок не покажется
     }
   }
 
@@ -262,6 +267,7 @@ class LampClient extends ChangeNotifier {
     alarms = null;
     timer = null;
     cycle = null;
+    rotation = null;
   }
 
   Future<void> forget() async {
@@ -306,6 +312,7 @@ class LampClient extends ChangeNotifier {
     if (command.startsWith('WIFI_SET')) return 'WIFI_';
     if (command.startsWith('WIFI_')) return command.split(' ').first;
     if (command.startsWith('FACTORY_RESET')) return 'RESET_OK';
+    if (command.startsWith('ROT')) return 'ROT ';
     return null;
   }
 
@@ -343,6 +350,12 @@ class LampClient extends ChangeNotifier {
       timer = TimerState.parse(reply) ?? timer;
     } else if (reply.startsWith('FAV')) {
       cycle = CycleState.parse(reply) ?? cycle;
+    } else if (reply.startsWith('ROT ')) {
+      final p = reply.split(' ');
+      final r = p.length > 1 ? int.tryParse(p[1]) : null;
+      final n = p.length > 2 ? int.tryParse(p[2]) : null;
+      if (n != null && n > 0) rotationColumns = n;
+      if (r != null && !_pending.contains('rot')) rotation = r;
     } else {
       changed = false;
     }
@@ -383,6 +396,13 @@ class LampClient extends ChangeNotifier {
       t.busy = false;
       _pump(key, t);
     });
+  }
+
+  /// Повернуть картинку вокруг лампы (ползунок в настройках: лампа сразу показывает новое положение).
+  void setRotation(int columns) {
+    rotation = columns % rotationColumns;
+    notifyListeners();
+    _throttled('rot', Cmd.rotation(rotation!));
   }
 
   Future<void> setPower(bool on) async {
