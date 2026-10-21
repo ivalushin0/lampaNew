@@ -8537,7 +8537,7 @@ static void fire2021Core(uint8_t shape){
       if (selectedSettings){
         uint8_t tmp = 1U+random8(89U); // пропускаем белую палитру
         if (tmp > 44U) tmp += 11U;
-        setModeSettings(tmp, 42U+random8(155U));
+        setModeSettings(tmp); // скорость заводская (EFF_FIXED_SPEED)
       }
     #endif //#if defined(USE_RANDOM_SETS_IN_APP) || defined(RANDOM_SETTINGS_IN_CYCLE_MODE)
 

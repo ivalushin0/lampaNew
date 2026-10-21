@@ -12,14 +12,59 @@
 
 uint32_t effTimer;
 
+// Плавное включение и выключение: доля яркости 0-255 идёт к 255 (включена) или к 0 (выключена) за POWER_FADE_MS.
+// Переход идёт по кадрам из loop(), а не задержкой в changePower(): эффект не замирает, лампа отвечает на команды.
+#define POWER_FADE_MS         (500U)
+static uint8_t powerLevel = 0U;
+static uint32_t powerFadeAt = 0U;
+
+static bool powerFading()
+{
+  return powerLevel != (ONflag ? 255U : 0U);
+}
+
+static void powerFadeTick()
+{
+  const uint32_t now = millis();
+  const uint32_t passed = now - powerFadeAt;
+  if (passed < 10U) return;                                 // не чаще 100 раз в секунду
+  powerFadeAt = now;
+  const uint32_t step = passed >= POWER_FADE_MS ? 255U : passed * 255U / POWER_FADE_MS;
+  if (ONflag)
+    powerLevel = (uint16_t)powerLevel + step >= 255U ? 255U : powerLevel + step;
+  else
+    powerLevel = powerLevel <= step ? 0U : powerLevel - step;
+  const uint8_t target = modes[currentMode].Brightness;
+  if (!ONflag && powerLevel == 0U)
+  {
+    FastLED.clear();
+    FastLED.setBrightness(0U);
+  }
+  else if (powerLevel == 255U)
+    FastLED.setBrightness(target);
+  else
+  {
+    // На яркости 1-2 светодиоды не держат оттенок (каналы округляются по-разному) и ровный цвет мелькает другими
+    // цветами, поэтому переход идёт с трети яркости (но не выше 6): из темноты это почти незаметный шаг.
+    const uint8_t low = target / 3U < 6U ? target / 3U : 6U;
+    const uint8_t b = low + (uint16_t)(target - low) * powerLevel / 255U;
+    FastLED.setBrightness(b ? b : 1U);
+  }
+  FastLED.setDither(powerLevel == 255U || powerLevel == 0U ? BINARY_DITHER : DISABLE_DITHER); // подмешивание мерцает на малой яркости
+  FastLED.show();
+}
+
 void effectsTick()
 {
   if (!dawnFlag)
   {
+    const bool fading = powerFading();
     // ------------------------------------- у эффектов до EFF_MATRIX (все перед Матрицей) бегунок Скорость не регулирует задержку между кадрами
-    if (ONflag && (millis() - effTimer >= ((currentMode >= EFF_MATRIX ) ? 256U - modes[currentMode].Speed : (currentMode <= EFF_OCEAN ) ? 50 : 15)))
+    if ((ONflag || fading) && (millis() - effTimer >= EFFECT_INTERVAL(currentMode))) // при выключении эффект идёт, пока гаснет
     {
       effTimer = millis();
+      if (EFF_FIXED_SPEED(currentMode))                     // скорость старой настройки или из случайных настроек не применяется
+        modes[currentMode].Speed = pgm_read_byte(&defaultSettings[currentMode][1]);
       switch (currentMode)
       {
         case EFF_WHITE_COLOR:         whiteColorStripeRoutine();          break;  // ( 0U) Бeлый cвeт
@@ -121,8 +166,10 @@ void effectsTick()
         if (!timeSynched)
           noTimeWarning();
       #endif
-      FastLED.show();
+      if (!fading) FastLED.show();                          // во время перехода кадр показывает powerFadeTick() со своей яркостью
     }
+    if (fading)
+      powerFadeTick();
     #ifdef WARNING_IF_NO_TIME
     else if (!timeSynched && !ONflag && !((uint8_t)millis())){
       noTimeWarningShow();
@@ -133,30 +180,13 @@ void effectsTick()
 
 void changePower()
 {
-  if (ONflag)
+  powerFadeAt = millis();                                   // разгорается или гаснет плавно в effectsTick()
+  if (!powerFading())                                       // перехода нет (например, после рассвета будильника): сразу как раньше
   {
-    effectsTick();
-    for (uint8_t i = 0U; i < modes[currentMode].Brightness; i = constrain(i + 8, 0, modes[currentMode].Brightness))
-    {
-      FastLED.setBrightness(i);
-      delay(1);
-      FastLED.show();
-    }
-    FastLED.setBrightness(modes[currentMode].Brightness);
-    delay(2);
-    FastLED.show();
-  }
-  else
-  {
-    effectsTick();
-    for (uint8_t i = modes[currentMode].Brightness; i > 0; i = constrain(i - 8, 0, modes[currentMode].Brightness))
-    {
-      FastLED.setBrightness(i);
-      delay(1);
-      FastLED.show();
-    }
-    FastLED.clear();
-    delay(2);
+    if (ONflag)
+      FastLED.setBrightness(modes[currentMode].Brightness);
+    else
+      FastLED.clear();
     FastLED.show();
   }
 

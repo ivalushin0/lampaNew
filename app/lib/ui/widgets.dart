@@ -79,9 +79,16 @@ class LabeledSlider extends StatelessWidget {
             children: [
               Icon(icon, size: 20, color: t.colorScheme.onSurfaceVariant),
               const SizedBox(width: 8),
-              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleMedium)),
-              if (hint != null) _HintButton(title: label, text: hint!),
-              const Spacer(),
+              // название с подсказкой забирают всё место, число прижато к правому краю
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleMedium)),
+                    if (hint != null) _HintButton(title: label, text: hint!),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(
                 showRawValue ? '$v' : '$percent%',
                 style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.primary, fontFeatures: const [FontFeature.tabularFigures()]),

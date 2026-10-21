@@ -215,14 +215,43 @@ class _Settings extends StatelessWidget {
                   max: 255,
                   onChanged: client.setBrightness,
                 ),
-                LabeledSlider(
-                  icon: Icons.speed_rounded,
-                  label: 'Скорость',
-                  value: s.speed,
-                  min: e.speedMin,
-                  max: e.speedMax,
-                  onChanged: client.setSpeed,
-                ),
+                if (e.hasSpeed)
+                  LabeledSlider(
+                    icon: e.speedIsSaturation ? Icons.opacity_rounded : Icons.speed_rounded,
+                    label: e.speedIsSaturation ? 'Насыщенность' : 'Скорость',
+                    value: s.speed,
+                    min: e.speedMin,
+                    max: e.speedMax,
+                    onChanged: client.setSpeed,
+                  )
+                else
+                  // место ползунка сохраняется, чтобы кнопки ниже не прыгали при смене эффекта
+                  Stack(
+                    children: [
+                      const Visibility(
+                        visible: false,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: LabeledSlider(icon: Icons.speed_rounded, label: ' ', value: 0, min: 0, max: 1, onChanged: _ignore),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                        child: Row(
+                          children: [
+                            Icon(Icons.speed_rounded, size: 20, color: t.colorScheme.onSurfaceVariant),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Скорость у этого эффекта своя, как у живого огня',
+                                style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 // место под третью настройку - как у ползунка (пояснение открывается значком ⓘ):
                 // при смене эффекта кнопки выше не прыгают и «Случайно» остаётся под пальцем
                 Stack(
@@ -272,6 +301,7 @@ class _Settings extends StatelessWidget {
                   ],
                 ),
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Flexible(child: CycleButton(client: client)),
                     const SizedBox(width: 8),
