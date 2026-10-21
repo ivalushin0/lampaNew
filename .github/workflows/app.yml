@@ -66,10 +66,13 @@ jobs:
             cp build/app/outputs/flutter-apk/app-$abi-release.apk build/apk/lamp-$abi.apk
           done
           ls -la build/apk
+      # квота артефактов у приватного репозитория маленькая: храним неделю, а переполнение не мешает релизу
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         with:
           name: lamp-app-apk
           path: app/build/apk/*.apk
+          retention-days: 7
       - name: Релиз для обновления по воздуху
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
