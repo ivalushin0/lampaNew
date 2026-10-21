@@ -87,6 +87,7 @@ class SettingsTab extends StatelessWidget {
               subtitle: const Text('Переключить: точка доступа / клиент Wi-Fi'),
               onTap: s == null ? null : () => _networkDialog(context, s.espMode),
             ),
+            if (client.rotation != null) const _RotationTile(),
             const _TimeSyncTile(),
             ListTile(
               leading: const Icon(Icons.memory_rounded),
@@ -201,6 +202,77 @@ class SettingsTab extends StatelessWidget {
       ),
     );
     if (ok == true) await client.setNetworkMode(toClient ? 1 : 0);
+  }
+}
+
+/// Поворот картинки вокруг лампы: если лампа стоит проводом в сторону, середина эффектов оказывается сбоку.
+class _RotationTile extends StatelessWidget {
+  const _RotationTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final client = LampScope.of(context);
+    final n = client.rotationColumns;
+    final r = client.rotation ?? 0;
+    // ползунок от «влево» до «вправо» с нулём посередине: 16 столбцов - от -7 до +8 (8 - на другую сторону лампы)
+    final v = r > n ~/ 2 ? r - n : r;
+    final deg = v * 360 / n;
+    final degText = '${deg > 0 ? '+' : deg < 0 ? '−' : ''}${deg.abs().toStringAsFixed(deg % 1 == 0 ? 0 : 1).replaceAll('.', ',')}°';
+    final on = client.state?.on ?? false;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.threesixty_rounded, color: t.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 16),
+              Expanded(child: Text('Поворот картинки', style: t.textTheme.titleMedium)),
+              Text(degText, style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.primary)),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 40, top: 2),
+            child: Text(
+              on
+                  ? 'Лампа стоит проводом в сторону? Двигайте, пока середина эффекта не встанет к вам'
+                  : 'Включите лампу, чтобы видеть поворот',
+              style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+            ),
+          ),
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Влево',
+                onPressed: v > -(n ~/ 2 - 1) ? () => client.setRotation(v - 1) : null,
+                icon: const Icon(Icons.rotate_left_rounded),
+              ),
+              Expanded(
+                child: Slider(
+                  value: v.toDouble(),
+                  min: -(n ~/ 2 - 1).toDouble(),
+                  max: (n ~/ 2).toDouble(),
+                  divisions: n - 1,
+                  onChanged: (x) => client.setRotation(x.round()),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Вправо',
+                onPressed: v < n ~/ 2 ? () => client.setRotation(v + 1) : null,
+                icon: const Icon(Icons.rotate_right_rounded),
+              ),
+            ],
+          ),
+          if (v != 0)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(onPressed: () => client.setRotation(0), child: const Text('Как было')),
+            ),
+        ],
+      ),
+    );
   }
 }
 

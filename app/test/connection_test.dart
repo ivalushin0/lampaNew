@@ -1,6 +1,7 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lamp_app/core/effect_catalog.dart';
+import 'package:lamp_app/core/effect_info.dart';
 import 'package:lamp_app/core/lamp_client.dart';
 import 'package:lamp_app/core/transport.dart';
 import 'package:lamp_app/core/transport_demo.dart';
@@ -107,11 +108,11 @@ void main() {
         async.elapse(const Duration(seconds: 2));
         final now = lamp.effect;
         expect(now, isNot(before));
-        expect(now, lessThan(91)); // часы и бегущая строка не выбираются
+        expect(now, lessThan(87)); // часы и бегущая строка не выбираются
         expect(lamp.brightness[now], 77); // яркость, выставленная хозяином, сохраняется
         expect(c.state!.brightness, 77);
         expect(c.state!.effect, now);
-        if (now >= 85) {
+        if (now >= 81) {
           final e = effectCatalog[now];
           final spd = int.parse(lamp.sent.firstWhere((s) => s.startsWith('SPD')).substring(3));
           expect(spd, inInclusiveRange(e.speedMin, e.speedMax));
@@ -122,5 +123,51 @@ void main() {
       }
       c.dispose();
     });
+  });
+
+  test('смена эффектов: без выбранных берутся все, лампа сразу переходит к следующему', () async {
+    final lamp = DemoTransport()..fav = 'FAV 0 120 0 0 ${List.filled(effectCatalog.length, '0').join(' ')}';
+    final c = LampClient();
+    await c.connect('10.0.0.5', transport: lamp);
+    await c.selectEffect(5);
+    await c.setCycleRunning(true);
+    expect(c.cycle!.running, isTrue);
+    expect(c.cycle!.included.where((x) => x).length, effectCatalog.where((e) => !e.isUtility).length);
+    expect(lamp.fav.startsWith('FAV 1 120'), isTrue);
+    expect(lamp.effect, 6); // сразу следующий, не ждём интервал
+    await c.setCycleRunning(false);
+    expect(lamp.fav.startsWith('FAV 0'), isTrue);
+    c.dispose();
+  });
+
+  test('смена эффектов: выключенная лампа на «Белом свете» уходит на эффект из списка и не загорается', () async {
+    final fire = {for (final e in effectCatalog) e.id: e.category == EffectCategory.fire};
+    final lamp = DemoTransport()
+      ..effect = 0
+      ..on = false
+      ..fav = 'FAV 0 30 0 0 ${[for (final e in effectCatalog) fire[e.id]! ? '1' : '0'].join(' ')}';
+    final c = LampClient();
+    await c.connect('10.0.0.5', transport: lamp);
+    await c.setCycleRunning(true);
+    expect(lamp.effect, effectCatalog.firstWhere((e) => fire[e.id]!).id);
+    expect(lamp.on, isFalse);
+    expect(c.cyclePaused, isFalse);
+    // хозяин сам выбрал «Белый свет» - смена на паузе, и приложение это показывает
+    await c.selectEffect(0);
+    expect(c.cyclePaused, isTrue);
+    c.dispose();
+  });
+
+  test('поворот картинки: читается при подключении, влево от нуля - последний столбец', () async {
+    final lamp = DemoTransport();
+    final c = LampClient();
+    await c.connect('10.0.0.5', transport: lamp);
+    expect(c.rotation, 0);
+    expect(c.rotationColumns, 16);
+    c.setRotation(-1);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(lamp.rotation, 15);
+    expect(c.rotation, 15);
+    c.dispose();
   });
 }

@@ -14,8 +14,9 @@ class DemoTransport implements LampTransport {
   String? _nonce;
   bool _authorized = false;
 
-  int effect = 87;
+  int effect = 83; // Закат
   bool on = true;
+  int rotation = 0;
   final brightness = List<int>.filled(effectCatalog.length, 120);
   final speed = List<int>.generate(effectCatalog.length, (i) => (effectCatalog[i].speedMin + effectCatalog[i].speedMax) ~/ 2);
   final scale = List<int>.filled(effectCatalog.length, 50);
@@ -120,6 +121,10 @@ class DemoTransport implements LampTransport {
       return fav;
     }
     if (c.startsWith('FAV_GET')) return fav;
+    if (c.startsWith('ROT')) {
+      if (c.startsWith('ROT ')) rotation = (int.tryParse(c.substring(4)) ?? 0) % 16;
+      return 'ROT $rotation 16';
+    }
     if (c.startsWith('RND_')) return _curr();
     if (c.startsWith('CLOUD_SET ')) {
       final p = c.split(' ');

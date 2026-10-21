@@ -54,13 +54,15 @@ void main() {
     expect(authResponse('0123456789abcdef0123456789abcdef', key), '2a791be9dd10f68cc023bbf05f33b92e29138e0d57a4ac378f1288327f35114f');
   });
 
-  test('каталог: 93 эффекта по порядку, названия без латиницы-подмены', () {
-    expect(effectCatalog.length, 93);
+  test('каталог: 89 эффектов по порядку, названия без латиницы-подмены', () {
+    expect(effectCatalog.length, 89);
     for (var i = 0; i < effectCatalog.length; i++) {
       expect(effectCatalog[i].id, i);
     }
-    expect(effectCatalog[85].name, 'Дыхание');
-    expect(effectCatalog[92].name, 'Бегущая строка');
+    expect(effectCatalog[81].name, 'Дыхание');
+    expect(effectCatalog[88].name, 'Бегущая строка');
+    // из огней остались 2021, 2020, Парящий и Верховой
+    expect(effectCatalog.where((e) => e.name.toLowerCase().contains('огонь') || e.name == 'Пламя').map((e) => e.name).toList(), ['Огонь 2021', 'Огонь 2020', 'Парящий огонь', 'Верховой огонь']);
     final mixed = RegExp(r'[а-яё][a-z]|[a-z][а-яё]', caseSensitive: false);
     for (final e in effectCatalog) {
       expect(mixed.hasMatch(e.name), isFalse, reason: e.name);

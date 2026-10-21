@@ -58,6 +58,10 @@ class LampClient extends ChangeNotifier {
 
   /// Версия прошивки лампы (команда VER); null - старая прошивка без этой команды.
   String? firmwareVersion;
+
+  /// Поворот картинки вокруг лампы в столбцах матрицы (0..[rotationColumns]-1); null - прошивка не умеет.
+  int? rotation;
+  int rotationColumns = 16;
   int _missed = 0;
 
   bool get isDemo => host == demoHost;
@@ -244,6 +248,7 @@ class LampClient extends ChangeNotifier {
     if (v != null) {
       firmwareVersion = v.substring(4).trim();
       notifyListeners();
+      await _send(Cmd.rotationGet, expect: 'ROT '); // у старой прошивки команды нет - ползунок не покажется
     }
   }
 
@@ -262,6 +267,7 @@ class LampClient extends ChangeNotifier {
     alarms = null;
     timer = null;
     cycle = null;
+    rotation = null;
   }
 
   Future<void> forget() async {
@@ -306,6 +312,7 @@ class LampClient extends ChangeNotifier {
     if (command.startsWith('WIFI_SET')) return 'WIFI_';
     if (command.startsWith('WIFI_')) return command.split(' ').first;
     if (command.startsWith('FACTORY_RESET')) return 'RESET_OK';
+    if (command.startsWith('ROT')) return 'ROT ';
     return null;
   }
 
@@ -343,6 +350,12 @@ class LampClient extends ChangeNotifier {
       timer = TimerState.parse(reply) ?? timer;
     } else if (reply.startsWith('FAV')) {
       cycle = CycleState.parse(reply) ?? cycle;
+    } else if (reply.startsWith('ROT ')) {
+      final p = reply.split(' ');
+      final r = p.length > 1 ? int.tryParse(p[1]) : null;
+      final n = p.length > 2 ? int.tryParse(p[2]) : null;
+      if (n != null && n > 0) rotationColumns = n;
+      if (r != null && !_pending.contains('rot')) rotation = r;
     } else {
       changed = false;
     }
@@ -383,6 +396,13 @@ class LampClient extends ChangeNotifier {
       t.busy = false;
       _pump(key, t);
     });
+  }
+
+  /// Повернуть картинку вокруг лампы (ползунок в настройках: лампа сразу показывает новое положение).
+  void setRotation(int columns) {
+    rotation = columns % rotationColumns;
+    notifyListeners();
+    _throttled('rot', Cmd.rotation(rotation!));
   }
 
   Future<void> setPower(bool on) async {
@@ -433,8 +453,8 @@ class LampClient extends ChangeNotifier {
       state = state?.copyWith(brightness: brightness);
       await _send(Cmd.brightness(brightness));
     }
-    if (e.id >= 85) {
-      // у мягких эффектов (85-90) в прошивке нет своих случайных настроек: RND_1 осталась бы невыполненной
+    if (e.id >= 81) {
+      // у мягких эффектов (81-86) в прошивке нет своих случайных настроек: RND_1 осталась бы невыполненной
       // и сработала бы на следующем выбранном эффекте - выбираем сами в пределах эффекта
       await _send(Cmd.speed(e.speedMin + _random.nextInt(e.speedMax - e.speedMin + 1)));
       await _send(Cmd.scale(e.scaleMin + _random.nextInt(e.scaleMax - e.scaleMin + 1)));
@@ -462,6 +482,42 @@ class LampClient extends ChangeNotifier {
     cycle = c;
     notifyListeners();
     await _send(c.command());
+  }
+
+  /// «Смена эффектов»: включить или выключить. Если в смену не выбран ни один эффект, берутся все
+  /// (иначе прошивке нечего перебирать и включение ничего не делает).
+  Future<void> setCycleRunning(bool on) async {
+    final c = cycle;
+    if (c == null) return;
+    var included = c.included;
+    if (on && !included.any((x) => x)) {
+      included = [for (var i = 0; i < included.length; i++) i < effectCatalog.length && !effectCatalog[i].isUtility];
+    }
+    await setCycle(CycleState(on, c.interval, c.dispersion, true, included));
+    // Прошивка делает первую смену только через интервал, а на «Белом свете» не из списка не меняет эффекты вовсе.
+    // Поэтому переключаем сразу: у горящей лампы - чтобы было видно, что работает, у выключенной - если текущего
+    // эффекта нет в списке (лампа загорится уже с эффектом из списка).
+    final s = state;
+    if (!on || s == null || !(s.on || s.effect >= included.length || !included[s.effect])) return;
+    for (var i = 1; i <= included.length; i++) {
+      final id = (s.effect + i) % included.length;
+      if (!included[id]) continue;
+      if (id == s.effect) break;
+      if (s.on) {
+        await selectEffect(id);
+      } else {
+        state = s.copyWith(effect: id);
+        notifyListeners();
+        await _send(Cmd.effect(id));
+      }
+      break;
+    }
+  }
+
+  /// Смена эффектов включена, но стоит на месте: прошивка не уходит с «Белого света», если его нет в списке смены.
+  bool get cyclePaused {
+    final c = cycle, s = state;
+    return c != null && s != null && c.running && s.effect == 0 && !(c.included.isNotEmpty && c.included[0]);
   }
 
   Future<void> setNetworkMode(int mode) => _send(Cmd.networkMode(mode));

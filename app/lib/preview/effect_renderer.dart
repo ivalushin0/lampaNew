@@ -164,7 +164,7 @@ class EffectRenderer implements FrameSource {
           flow: 0.25,
         );
       case 11:
-      case 20:
+      case 19:
         return _Noise(
           const [
             [0, 0.05, 0.3],
@@ -175,7 +175,7 @@ class EffectRenderer implements FrameSource {
           zoom: 0.09,
           flow: 0.25,
         );
-      case 21:
+      case 20:
         return _Noise(
           const [
             [0.1, 0, 0.2],
@@ -186,9 +186,9 @@ class EffectRenderer implements FrameSource {
           zoom: 0.1,
           flow: 0.3,
         );
-      case 32:
+      case 31:
         return _Aurora();
-      case 33:
+      case 32:
         return _Noise(
           const [
             [0.9, 0.2, 1],
@@ -199,7 +199,7 @@ class EffectRenderer implements FrameSource {
           zoom: 0.14,
           flow: 0.6,
         );
-      case 66:
+      case 62:
         return _Noise(
           const [
             [0, 0, 0],
@@ -211,25 +211,25 @@ class EffectRenderer implements FrameSource {
           flow: 0.35,
           rise: 1,
         );
-      case 67:
+      case 63:
         return _Noise(_rainbow, zoom: 0.1, flow: 0.35, rise: 1, dark: true);
-      case 68:
-      case 28:
-      case 30:
-      case 22:
+      case 64:
+      case 27:
+      case 29:
+      case 21:
         return _Noise(_rainbow, zoom: 0.15, flow: 0.7, dark: true);
-      case 69:
+      case 65:
         return _Waves();
-      case 31:
+      case 30:
+      case 33:
       case 34:
       case 35:
-      case 36:
-      case 29:
+      case 28:
       case 17:
         return _Blobs(
-          id == 34
+          id == 33
               ? _lava
-              : (id == 35 || id == 36
+              : (id == 34 || id == 35
                     ? const [
                         [0.1, 0.3, 1],
                         [0.1, 0.9, 0.9],
@@ -238,42 +238,38 @@ class EffectRenderer implements FrameSource {
           count: id == 17 ? 5 : 4,
         );
       case 18:
-      case 19:
+      case 38:
+      case 57:
+      case 58:
+        return _Fire(_firePal);
       case 39:
+        return _Fire(_firePal, swirl: true);
       case 40:
+        return _Fire(_rainbow, swirl: true);
       case 41:
       case 42:
-      case 61:
-      case 62:
-        return _Fire(_firePal);
-      case 43:
-        return _Fire(_firePal, swirl: true);
-      case 44:
-        return _Fire(_rainbow, swirl: true);
-      case 45:
-      case 46:
         return _Fire(const [
           [0, 0, 0],
           [0.5, 0, 0],
           [1, 0.2, 0],
           [1, 0.6, 0.1],
         ], bubbles: true);
-      case 37:
-      case 73:
-      case 75:
+      case 36:
+      case 69:
+      case 71:
         return _Rain([0.3, 0.5, 1], drops: 3);
-      case 74:
+      case 70:
         return _Rain([0.3, 0.5, 1], drops: 4, storm: true);
-      case 76:
+      case 72:
         return _Rain(null, drops: 3);
-      case 77:
+      case 73:
         return _Rain([1, 1, 1], drops: 2, snow: true);
-      case 78:
+      case 74:
         return _Rain([0.9, 0.9, 1], drops: 2, snow: true, wind: 0.6);
-      case 47:
-      case 48:
+      case 43:
+      case 44:
         return _Rain([0.4, 0.7, 1], drops: 8, trail: 0.8);
-      case 49:
+      case 45:
         return _Noise(
           const [
             [0, 0.3, 0.6],
@@ -284,46 +280,46 @@ class EffectRenderer implements FrameSource {
           zoom: 0.2,
           flow: 0.4,
         );
-      case 50:
-      case 51:
+      case 46:
+      case 47:
+      case 48:
+      case 49:
+        return _Pulse(id == 47 ? null : (id == 48 ? const [1, 1, 1] : null), mono: id == 46);
+      case 37:
+        return _Rain([0.2, 1, 0.3], drops: 3, trail: 0.85);
       case 52:
       case 53:
-        return _Pulse(id == 51 ? null : (id == 52 ? const [1, 1, 1] : null), mono: id == 50);
-      case 38:
-        return _Rain([0.2, 1, 0.3], drops: 3, trail: 0.85);
-      case 56:
-      case 57:
-      case 58:
+      case 54:
+      case 55:
       case 59:
-      case 63:
-        return _Comets(id == 58 ? 2 : (id == 59 ? 3 : 1), mono: id == 57);
-      case 85:
+        return _Comets(id == 54 ? 2 : (id == 55 ? 3 : 1), mono: id == 53);
+      case 81:
         return _Breathing();
-      case 86:
+      case 82:
         return _Candle();
-      case 87:
-        return _Sunset();
-      case 88:
-        return _SoftFireworks();
-      case 89:
-        return _Galaxy();
-      case 90:
-        return _Jellyfish();
-      case 64:
-      case 65:
-      case 70:
       case 83:
+        return _Sunset();
+      case 84:
+        return _SoftFireworks();
+      case 85:
+        return _Galaxy();
+      case 86:
+        return _Jellyfish();
+      case 60:
+      case 61:
+      case 66:
+      case 79:
       case 14:
         return _Sparkles(soft: id != 70);
-      case 80:
-      case 81:
+      case 76:
+      case 77:
+      case 24:
       case 25:
-      case 26:
-      case 55:
-      case 54:
-        return _Movers(count: id == 81 ? 6 : 8, trail: id == 81 ? 0.85 : 0.6, mono: id == 26);
-      case 91:
-      case 92:
+      case 51:
+      case 50:
+        return _Movers(count: id == 77 ? 6 : 8, trail: id == 77 ? 0.85 : 0.6, mono: id == 25);
+      case 87:
+      case 88:
         return _Solid((t, s) => hsv(s / 100, 0.8, 0.5 + 0.2 * sin(t * 2)));
       default:
         return _Movers(count: 6, trail: 0.75);

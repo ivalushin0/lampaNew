@@ -319,6 +319,7 @@
 #include "FavoritesManager.h"
 #include "EepromManager.h"
 #include "AuthManager.h"
+#include "RotatedStrip.h"
 #ifdef USE_BLYNK
 #include <BlynkSimpleEsp8266.h>
 uint32_t blynkTimer;
@@ -498,7 +499,7 @@ void setup()
 
 
   // ЛЕНТА/МАТРИЦА
-  FastLED.addLeds<WS2812B, LED_PIN, COLOR_ORDER>(leds, NUM_LEDS)/*.setCorrection(TypicalLEDStrip)*/;
+  FastLED.addLeds(&ledStrip, leds, NUM_LEDS);              // WS2812B с поворотом картинки вокруг цилиндра, см. RotatedStrip.h
   //FastLED.addLeds<WS2812B, LED_PIN, COLOR_ORDER>(leds, NUM_LEDS).setCorrection(0xFFB0F0); // по предложению @kostyamat добавлена такая цветокоррекция "теперь можно получить практически чистый желтый цвет" и получилось плохо
   FastLED.setBrightness(BRIGHTNESS);
   if (CURRENT_LIMIT > 0)
@@ -526,6 +527,8 @@ void setup()
     &(FavoritesManager::SaveFavoritesToEeprom),
     &(restoreSettings)); // не придумал ничего лучше, чем делать восстановление настроек по умолчанию в обработчике инициализации EepromManager
   LOG.printf_P(PSTR("Рабочий режим лампы: ESP_MODE = %d\n"), espMode);
+  lampRotation = EEPROM.read(EEPROM_ROTATION_ADDRESS);     // поворот картинки, задаётся из приложения командой ROT
+  if (lampRotation >= WIDTH) lampRotation = 0U;
   lampAuth.init(EEPROM_AUTH_ADDRESS);                        // ключ доступа к лампе (если пароль уже задан)
   #ifdef USE_CLOUD
   cloudInit();                                              // адрес облака для Google Home из EEPROM

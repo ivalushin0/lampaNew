@@ -79,7 +79,7 @@ int main(int argc, char **argv)
     fakeMillis = 100000UL;
     FastLED.setBrightness(255);
     // тот же интервал, что в effectsTick()
-    const uint32_t interval = (m >= EFF_MATRIX) ? 256U - modes[m].Speed : (m <= EFF_OCEAN) ? 50 : 15;
+    const uint32_t interval = EFFECT_INTERVAL(m);
     const uint32_t frameMs = 1000U / fps;
     const uint32_t total = (uint32_t)seconds * fps;
     char path[256];

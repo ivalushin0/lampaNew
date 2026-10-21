@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../core/effect_catalog.dart';
 import '../core/lamp_client.dart';
 import '../preview/effect_preview.dart';
 import 'lamp_scope.dart';
 import '../core/scale_labels.dart';
+import 'cycle_sheet.dart';
 import 'widgets.dart';
 
 /// Главный экран: лампа (нажатие включает и выключает), выбор эффекта, яркость/скорость/масштаб.
@@ -58,7 +60,7 @@ class LampTab extends StatelessWidget {
           children: [
             IconButton.filledTonal(
               tooltip: 'Предыдущий',
-              onPressed: s == null ? null : () => client.selectEffect((e.id - 1 + 91) % 91),
+              onPressed: s == null ? null : () => client.selectEffect((e.id - 1 + _selectable) % _selectable),
               icon: const Icon(Icons.skip_previous_rounded),
             ),
             const SizedBox(width: 12),
@@ -70,7 +72,7 @@ class LampTab extends StatelessWidget {
             const SizedBox(width: 12),
             IconButton.filledTonal(
               tooltip: 'Следующий',
-              onPressed: s == null ? null : () => client.selectEffect((e.id + 1) % 91),
+              onPressed: s == null ? null : () => client.selectEffect((e.id + 1) % _selectable),
               icon: const Icon(Icons.skip_next_rounded),
             ),
           ],
@@ -126,6 +128,9 @@ class LampTab extends StatelessWidget {
     );
   }
 }
+
+/// Сколько эффектов перебирают кнопки «назад» и «вперёд»: все, кроме часов и бегущей строки.
+final _selectable = effectCatalog.where((e) => !e.isUtility).length;
 
 /// Пока нет связи с лампой, управление приглушено и не нажимается (баннер сверху объясняет почему).
 class _Dim extends StatelessWidget {
@@ -210,15 +215,44 @@ class _Settings extends StatelessWidget {
                   max: 255,
                   onChanged: client.setBrightness,
                 ),
-                LabeledSlider(
-                  icon: Icons.speed_rounded,
-                  label: 'Скорость',
-                  value: s.speed,
-                  min: e.speedMin,
-                  max: e.speedMax,
-                  onChanged: client.setSpeed,
-                ),
-                // место под третью настройку - как у самого высокого варианта (две строки подсказки):
+                if (e.hasSpeed)
+                  LabeledSlider(
+                    icon: e.speedIsSaturation ? Icons.opacity_rounded : Icons.speed_rounded,
+                    label: e.speedIsSaturation ? 'Насыщенность' : 'Скорость',
+                    value: s.speed,
+                    min: e.speedMin,
+                    max: e.speedMax,
+                    onChanged: client.setSpeed,
+                  )
+                else
+                  // место ползунка сохраняется, чтобы кнопки ниже не прыгали при смене эффекта
+                  Stack(
+                    children: [
+                      const Visibility(
+                        visible: false,
+                        maintainSize: true,
+                        maintainAnimation: true,
+                        maintainState: true,
+                        child: LabeledSlider(icon: Icons.speed_rounded, label: ' ', value: 0, min: 0, max: 1, onChanged: _ignore),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
+                        child: Row(
+                          children: [
+                            Icon(Icons.speed_rounded, size: 20, color: t.colorScheme.onSurfaceVariant),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Скорость у этого эффекта своя, как у живого огня',
+                                style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                // место под третью настройку - как у ползунка (пояснение открывается значком ⓘ):
                 // при смене эффекта кнопки выше не прыгают и «Случайно» остаётся под пальцем
                 Stack(
                   children: [
@@ -227,7 +261,14 @@ class _Settings extends StatelessWidget {
                       maintainSize: true,
                       maintainAnimation: true,
                       maintainState: true,
-                      child: LabeledSlider(icon: Icons.tune_rounded, label: ' ', hint: ' \n ', value: 0, min: 0, max: 1, onChanged: _ignore),
+                      child: LabeledSlider(icon: Icons.tune_rounded, label: ' ', value: 0, min: 0, max: 1, onChanged: _ignore),
+                    ),
+                    const Visibility(
+                      visible: false,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: HueSlider(title: ' ', value: 1, onChanged: _ignore),
                     ),
                     if (scaleLabel.unused)
                       Padding(
@@ -259,13 +300,19 @@ class _Settings extends StatelessWidget {
                       ),
                   ],
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: client.defaultSettings,
-                    icon: const Icon(Icons.restart_alt_rounded),
-                    label: const Text('По умолчанию'),
-                  ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(child: CycleButton(client: client)),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: TextButton.icon(
+                        onPressed: client.defaultSettings,
+                        icon: const Icon(Icons.restart_alt_rounded),
+                        label: const Text('По умолчанию', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

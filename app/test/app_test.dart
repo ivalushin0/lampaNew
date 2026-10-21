@@ -131,4 +131,25 @@ void main() {
     }
     client.disconnect();
   });
+
+  testWidgets('фильтр каталога сохраняется при переходе между вкладками', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(420, 900));
+    final client = LampClient();
+    await tester.pumpWidget(LampApp(client: client, autoConnect: false));
+    await tester.runAsync(() => client.connect(LampClient.demoHost));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Эффекты'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Спокойные'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Лампа').last);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Эффекты'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Спокойные')).selected, isTrue);
+    client.disconnect();
+  });
 }

@@ -61,8 +61,10 @@ jobs:
           sed -i "s/__BUILT__/$(date -u +%Y-%m-%d)/g" _site/index.html
 
       - uses: actions/upload-artifact@v4
+        continue-on-error: true                             # квота артефактов не должна ломать сборку
         with:
           name: lamp-firmware
+          retention-days: 7
           path: |
             out/gunner47_v2.87in1.ino.bin
             out/build.log

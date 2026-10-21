@@ -50,7 +50,7 @@ class _ServiceScreenState extends State<ServiceScreen> {
                 children: [
                   Text('Бегущая строка', style: t.textTheme.titleLarge),
                   const SizedBox(height: 4),
-                  Text('Текст для эффекта «Бегущая строка» (№ 92)', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                  Text('Текст для эффекта «Бегущая строка» (№ 88)', style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _text,
@@ -61,7 +61,7 @@ class _ServiceScreenState extends State<ServiceScreen> {
                     onPressed: () async {
                       if (_text.text.trim().isEmpty) return;
                       await client.setRunningText(_text.text.trim());
-                      await client.selectEffect(92);
+                      await client.selectEffect(88);
                       _done('Текст отправлен');
                     },
                     icon: const Icon(Icons.send_rounded),
