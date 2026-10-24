@@ -12,7 +12,8 @@
 // Останавливает её только новое TLS-рукопожатие (~0,8 с, в основном вычисления ключей).
 #ifdef USE_CLOUD
 
-#include <WiFiClientSecureBearSSL.h>
+#include <StackThunk.h>
+#include "CloudTlsClient.h"
 
 #define CLOUD_MAGIC      (0xC1)
 #define CLOUD_URL_MAX    (100U)
@@ -26,14 +27,6 @@
 #define CLOUD_TIMEOUT_FIRST     (5000U)                     // первый запрос в соединении: может ждать запуска хранилища Cloudflare
 #define CLOUD_TIMEOUT_NEXT      (1500U)                     // остальные: обычный ответ приходит за 0,1-0,3 с
 #define CLOUD_BODY_MAX          (256U)                      // ответ - несколько коротких команд
-
-// После записи ядро ждёт подтверждения от сервера (до 300 мс, обычно столько, сколько сервер готовит ответ),
-// и всё это время лампа стоит. Здесь запись только передаёт данные в сеть, подтверждения никто не ждёт.
-class CloudTlsClient : public BearSSL::WiFiClientSecure
-{
-  public:
-    void flush() override { (void)BearSSL::WiFiClientSecure::flush(1U); }
-};
 
 enum CloudStage : uint8_t { CLOUD_IDLE, CLOUD_STATUS, CLOUD_HEADERS, CLOUD_BODY };
 
@@ -63,12 +56,15 @@ void cloudInit()
   cloudUrl[CLOUD_URL_MAX - 1U] = '\0';
   cloudToken[CLOUD_TOKEN_MAX - 1U] = '\0';
   if (strncmp_P(cloudUrl, PSTR("https://"), 8) != 0) cloudUrl[0] = '\0';
+  // стек для шифрования (~6 КБ) выделяется один раз и навсегда, пока память ещё не раздроблена; иначе он
+  // освобождается и выделяется заново при каждом переподключении (раз в ~12 с) и дробит память
+  if (cloudUrl[0]) stack_thunk_add_ref();
 }
 
-// закрывает соединение и освобождает буферы TLS (~9 КБ)
+// разрывает соединение и освобождает буферы TLS (~9 КБ)
 static void cloudDrop()
 {
-  if (cloudClient) cloudClient->stop();
+  if (cloudClient) cloudClient->abortNow();
   delete cloudClient;
   cloudClient = nullptr;
   cloudConnRequests = 0;

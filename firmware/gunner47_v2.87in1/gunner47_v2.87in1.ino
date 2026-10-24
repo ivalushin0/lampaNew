@@ -349,6 +349,8 @@ NTPClient timeClient(ntpUDP, NTP_ADDRESS, 0, NTP_INTERVAL); // объект, з�
 timerMinim timeTimer(3000);
 bool ntpServerAddressResolved = false;
 bool timeSynched = false;
+uint32_t heapMin = UINT32_MAX;                              // наименьшая свободная память и наибольший свободный кусок с запуска - для DIAG
+uint32_t blockMin = UINT32_MAX;
 uint32_t lastTimePrinted = 0U;
 
 #if defined(USE_MANUAL_TIME_SETTING) || defined(GET_TIME_FROM_PHONE)
@@ -576,6 +578,15 @@ void setup()
 
 void loop()
 {
+  static uint32_t heapCheckAt = 0U;                         // память для DIAG: свободно всего и самый большой кусок (TLS просит крупные куски)
+  if (millis() - heapCheckAt >= 100U)
+  {
+    heapCheckAt = millis();
+    const uint32_t h = ESP.getFreeHeap();
+    const uint32_t b = ESP.getMaxFreeBlockSize();
+    if (h < heapMin) heapMin = h;
+    if (b < blockMin) blockMin = b;
+  }
   parseUDP();
   fwTick();                                                 // приём прошивки из приложения
   wifiTick();                                               // режим настройки Wi-Fi, отложенные перезагрузки
