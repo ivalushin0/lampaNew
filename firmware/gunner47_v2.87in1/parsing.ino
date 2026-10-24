@@ -734,6 +734,19 @@ void processInputBuffer(char *inputBuffer, char *outputBuffer, bool generateOutp
     {
       fwCommand(inputBuffer);
     }
+    else if (!strncmp_P(inputBuffer, PSTR("DIAG"), 4)) // диагностика: время работы, причина последнего перезапуска, память
+    {
+      const rst_info *ri = ESP.getResetInfoPtr();
+      snprintf_P(inputBuffer, MAX_UDP_BUFFER_SIZE, PSTR("DIAG up=%lu rst=%u exc=%u epc=0x%08x heap=%u min=%u blk=%u blkmin=%u frag=%u cloud=%d"),
+                 (unsigned long)(millis() / 1000UL), ri->reason, ri->exccause, ri->epc1,
+                 ESP.getFreeHeap(), heapMin, ESP.getMaxFreeBlockSize(), blockMin, ESP.getHeapFragmentation(),
+      #ifdef USE_CLOUD
+                 cloudLastCode
+      #else
+                 0
+      #endif
+                 );
+    }
     else if (!strncmp_P(inputBuffer, PSTR("ROT"), 3)) // поворот картинки вокруг цилиндра: "ROT" - узнать, "ROT n" - задать (0..WIDTH-1)
     {
       if (inputBuffer[3] == ' ')
