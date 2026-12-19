@@ -63,8 +63,7 @@ jobs:
       - name: Прошивка в лог (base64)
         run: |
           echo 'LAMP_BIN_BASE64_BEGIN'
-          base64 -w0 out/gunner47_v2.87in1.ino.bin
-          echo
+          base64 -w0 out/gunner47_v2.87in1.ino.bin | fold -w 512 | sed 's/^/LAMP_BIN_B64: /'
           echo 'LAMP_BIN_BASE64_END'
 
       - uses: actions/upload-artifact@v4
