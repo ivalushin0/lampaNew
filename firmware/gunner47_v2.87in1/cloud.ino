@@ -359,6 +359,7 @@ void cloudTick()
       cloudPlain = new WiFiClient();
       if (!cloudPlain) { cloudFail(-1); return; }
       cloudPlain->setNoDelay(true);                         // запрос должен уйти сразу, без склейки пакетов
+      cloudPlain->setSync(false);                           // не ждём ACK/доставку после write, ответ читаем асинхронно
       if (!cloudConnectPlain(hostName))
       {
         cloudFail(-1);                                      // как HTTPC_ERROR_CONNECTION_FAILED
