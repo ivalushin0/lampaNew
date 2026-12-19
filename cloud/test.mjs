@@ -1,5 +1,6 @@
 // Проверка worker.js без Cloudflare: Durable Object имитируется Map-хранилищем. Запуск: node test.mjs
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import worker, { LampHub, parseCurr, scaleForHue, hueForScale } from './worker.js';
 
 class Storage {
@@ -23,6 +24,27 @@ assert.deepEqual(parseCurr('CURR 85 120 226 8 1 1 1 0 1 21:00:00'), { effect: 85
 
 // лампа без токена не принимается
 assert.equal((await call('/lamp/poll', { method: 'POST', body: 'CURR 0 1 1 1 0 1' })).status, 401);
+
+// опрос по http без TLS: тело подписывается HMAC-SHA256 с ключом LAMP_TOKEN, сам токен по сети не идёт
+{
+  const body = 'CURR 0 1 1 1 0 1';
+  const sign = (b, secret = env.LAMP_TOKEN) => createHmac('sha256', secret).update(b).digest('hex');
+  const signed = (b, sig) => call('/lamp/poll', { method: 'POST', headers: sig === null ? {} : { 'x-lamp-signature': sig }, body: b });
+  assert.equal((await signed(body, sign(body))).status, 200); // верная подпись
+  assert.equal((await signed(body, sign(body).toUpperCase())).status, 200); // hex можно и прописными
+  assert.equal((await signed(body, sign(body + ' '))).status, 401); // подпись от другого тела
+  assert.equal((await signed(body, sign(body, 'wrong-secret'))).status, 401); // чужой ключ
+  assert.equal((await signed(body, 'zz')).status, 401); // мусор вместо подписи
+  assert.equal((await signed(body, null)).status, 401); // подписи нет
+  // Bearer продолжает работать, а подпись с чужим токеном его не отменяет
+  assert.equal((await call('/lamp/poll', { method: 'POST', headers: { authorization: 'Bearer lamp-secret', 'x-lamp-signature': sign(body, 'nope') }, body })).status, 200);
+  // успешные опросы записали состояние и время связи - возвращаем облако к исходному виду
+  storage.m.clear();
+  storage.puts.length = 0;
+  hub.lastSeen = 0;
+  hub.seenSaved = 0;
+  hub.savedState = null;
+}
 
 // привязка аккаунта
 let r = await call(`/oauth/authorize?client_id=gid&redirect_uri=${encodeURIComponent(redirect)}&state=xyz&response_type=code`);

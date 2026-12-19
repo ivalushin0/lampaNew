@@ -3,6 +3,8 @@
 // Google Home вызывает /fulfillment (SYNC / QUERY / EXECUTE / DISCONNECT) и привязывает аккаунт через /oauth/*.
 // Лампа раз в несколько секунд делает POST /lamp/poll: отправляет своё состояние строкой "CURR ..."
 // (тот же формат, что в UDP) и получает в ответ команды для выполнения, по одной на строку ("P_ON", "BRI128", "EFF85").
+// Доступ даётся либо заголовком Authorization: Bearer <LAMP_TOKEN>, либо (для опроса без TLS, по http)
+// подписью X-Lamp-Signature: HMAC-SHA256 тела запроса с ключом LAMP_TOKEN.
 //
 // Всё состояние хранится в одном Durable Object (строгая согласованность, бесплатный тариф Workers).
 
@@ -167,8 +169,10 @@ export class LampHub {
   // ------------------------------------------------------------------ лампа
 
   async lampPoll(request) {
-    if (!(await bearerIs(request, this.env.LAMP_TOKEN))) return new Response('Unauthorized', { status: 401 });
+    // Тело читается до проверки прав: подпись (X-Lamp-Signature) считается от него же
     const body = (await request.text()).trim();
+    const authorized = (await bearerIs(request, this.env.LAMP_TOKEN)) || (await signatureIs(request, this.env.LAMP_TOKEN, body));
+    if (!authorized) return new Response('Unauthorized', { status: 401 });
     const state = parseCurr(body);
     const queue = (await this.storage.get('queue')) || [];
     // лампа присылает состояние до выполнения команд из ответа: при непустой очереди оно устарело
@@ -422,6 +426,19 @@ export function parseCurr(text) {
 async function bearerIs(request, secret) {
   const m = /^Bearer (.+)$/.exec(request.headers.get('authorization') || '');
   return !!m && !!secret && (await safeEqual(m[1], secret));
+}
+
+// Подпись лампы для опроса по http (без TLS): HMAC-SHA256 от тела запроса с ключом LAMP_TOKEN, в hex.
+// Токен по сети не передаётся, поэтому его нельзя подсмотреть в трафике провайдера; подпись подделать без токена нельзя.
+// Принимаются и строчные, и прописные hex-цифры. Сам токен нигде не печатается.
+async function signatureIs(request, secret, body) {
+  const given = request.headers.get('x-lamp-signature') || '';
+  if (!secret || !/^[0-9a-f]{64}$/i.test(given)) return false;
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = await crypto.subtle.sign('HMAC', key, enc.encode(body));
+  const expected = [...new Uint8Array(mac)].map((v) => v.toString(16).padStart(2, '0')).join('');
+  return safeEqual(given.toLowerCase(), expected);
 }
 
 async function safeEqual(a, b) {

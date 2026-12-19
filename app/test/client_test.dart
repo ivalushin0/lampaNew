@@ -63,7 +63,19 @@ void main() {
     final c = LampClient();
     await c.connect('10.0.0.7', transport: DemoTransport());
     expect((await c.cloudStatus())!.configured, isFalse);
-    expect(await c.setCloud('http://x', '12345678'), isNotNull);
+    // без поддерживаемой схемы - отказ
+    expect(await c.setCloud('ftp://x', '12345678'), 'Адрес должен начинаться с http:// или https://');
+    // http:// принимается, хвостовые слеши отбрасываются
+    expect(await c.setCloud('http://lamp-cloud.me.workers.dev/', 'abcdef0123456789'), isNull);
+    final s = (await c.cloudStatus())!;
+    expect(s.configured, isTrue);
+    expect(s.url, 'http://lamp-cloud.me.workers.dev');
+    c.dispose();
+  });
+
+  test('Google Home: https-адрес облака тоже принимается', () async {
+    final c = LampClient();
+    await c.connect('10.0.0.8', transport: DemoTransport());
     expect(await c.setCloud('https://lamp-cloud.me.workers.dev/', 'abcdef0123456789'), isNull);
     final s = (await c.cloudStatus())!;
     expect(s.configured, isTrue);

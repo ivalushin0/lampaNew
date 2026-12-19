@@ -3,17 +3,20 @@
 // Лампа раз в CLOUD_POLL_INTERVAL отправляет строку состояния "CURR ..." и выполняет команды из ответа, по одной на строку.
 //
 // Команды (по UDP, проходят проверку пароля AuthManager):
-//   CLOUD_SET <https://адрес> <токен>  -> "CLOUD_OK" | "CLOUD_BAD"
+//   CLOUD_SET <https://адрес | http://адрес> <токен>  -> "CLOUD_OK" | "CLOUD_BAD"
 //   CLOUD_OFF                          -> "CLOUD_OK"
 //   CLOUD_GET                          -> "CLOUD <настроено 0/1> <код последнего ответа облака> <адрес>"
 //
 // Пока лампа ждёт сеть, эффект не рисуется. Поэтому запрос уходит одной записью без ожидания подтверждения
 // от сервера, а ответ читается по кусочку в следующих проходах loop(), не останавливая анимацию.
 // Останавливает её только новое TLS-рукопожатие (~0,8 с, в основном вычисления ключей).
+// По http:// лампа идёт без TLS (порт 80, сразу на anycast-адрес Cloudflare) и подписывает тело запроса
+// HMAC-SHA256: токен по сети не передаётся, а рукопожатие и память под BearSSL не нужны вовсе.
 #ifdef USE_CLOUD
 
 #include <StackThunk.h>
 #include "CloudTlsClient.h"
+#include <bearssl/bearssl.h>                            // SHA-256 для подписи запроса; TLS при этом не используется
 
 #define CLOUD_MAGIC      (0xC1)
 #define CLOUD_URL_MAX    (100U)
@@ -30,12 +33,23 @@
 
 enum CloudStage : uint8_t { CLOUD_IDLE, CLOUD_STATUS, CLOUD_HEADERS, CLOUD_BODY };
 
+// anycast-адреса Cloudflare: DNS провайдера для workers.dev может не отвечать, поэтому по http идём сразу на IP
+static const uint8_t cloudAnycast[][4] = {
+  {104, 16, 0, 1}, {104, 19, 0, 1}, {104, 18, 0, 1}, {104, 17, 0, 1}, {172, 66, 0, 1}, {162, 159, 128, 1}
+};
+#define CLOUD_ANYCAST_COUNT ((uint8_t)(sizeof(cloudAnycast) / sizeof(cloudAnycast[0])))
+#define CLOUD_WORKER_HOST   "lamp-cloud.ivalushin0.workers.dev"
+
 static char cloudUrl[CLOUD_URL_MAX] = "";
 static char cloudToken[CLOUD_TOKEN_MAX] = "";
-static CloudTlsClient *cloudClient = nullptr;
+static CloudTlsClient *cloudTls = nullptr;              // https://
+static WiFiClient *cloudPlain = nullptr;                // http://
+static WiFiClient *cloudClient = nullptr;               // активный сокет: один из двух выше
+static uint8_t cloudAnycastIdx = 0;                     // с какого адреса начинать следующую попытку
+static bool cloudTlsRef = false;                        // стек TLS уже зарезервирован (stack_thunk_add_ref)
 static uint32_t cloudLastPoll = 0;
 static uint8_t cloudFails = 0;
-static uint8_t cloudConnRequests = 0;                       // сколько запросов уже прошло по текущему соединению
+static uint8_t cloudConnRequests = 0;                   // сколько запросов уже прошло по текущему соединению
 static int16_t cloudLastCode = 0;
 
 // разбор ответа по мере прихода
@@ -55,17 +69,29 @@ void cloudInit()
   for (uint8_t i = 0; i < CLOUD_TOKEN_MAX; i++) cloudToken[i] = EEPROM.read(EEPROM_CLOUD_ADDRESS + 1U + CLOUD_URL_MAX + i);
   cloudUrl[CLOUD_URL_MAX - 1U] = '\0';
   cloudToken[CLOUD_TOKEN_MAX - 1U] = '\0';
-  if (strncmp_P(cloudUrl, PSTR("https://"), 8) != 0) cloudUrl[0] = '\0';
+  bool https = strncmp_P(cloudUrl, PSTR("https://"), 8) == 0;
+  if (!https && strncmp_P(cloudUrl, PSTR("http://"), 7) != 0) { cloudUrl[0] = '\0'; return; }
   // стек для шифрования (~6 КБ) выделяется один раз и навсегда, пока память ещё не раздроблена; иначе он
-  // освобождается и выделяется заново при каждом переподключении (раз в ~12 с) и дробит память
-  if (cloudUrl[0]) stack_thunk_add_ref();
+  // освобождается и выделяется заново при каждом переподключении (раз в ~12 с) и дробит память.
+  // По http шифрования нет - стек не нужен и не резервируется (всю память лампы получает анимация)
+  if (https) { stack_thunk_add_ref(); cloudTlsRef = true; }
 }
 
 // разрывает соединение и освобождает буферы TLS (~9 КБ)
 static void cloudDrop()
 {
-  if (cloudClient) cloudClient->abortNow();
-  delete cloudClient;
+  if (cloudTls)
+  {
+    cloudTls->abortNow();
+    delete cloudTls;
+  }
+  else if (cloudPlain)
+  {
+    cloudPlain->stop();
+    delete cloudPlain;
+  }
+  cloudTls = nullptr;
+  cloudPlain = nullptr;
   cloudClient = nullptr;
   cloudConnRequests = 0;
   cloudStage = CLOUD_IDLE;
@@ -96,7 +122,10 @@ void cloudCommand(char *buf)
     token[tl] = '\0';
     size_t ul = strlen(url);
     while (ul > 0 && url[ul - 1] == '/') url[--ul] = '\0';  // без "/" в конце
-    if (strncmp_P(url, PSTR("https://"), 8) != 0 || ul < 12 || ul >= CLOUD_URL_MAX || tl < 8 || tl >= CLOUD_TOKEN_MAX)
+    bool https = strncmp_P(url, PSTR("https://"), 8) == 0;
+    bool http = !https && strncmp_P(url, PSTR("http://"), 7) == 0;
+    // минимальная длина - схема и хост: "https://a.bc" (12) или "http://a.bc" (11)
+    if ((!https && !http) || ul < (https ? 12U : 11U) || ul >= CLOUD_URL_MAX || tl < 8 || tl >= CLOUD_TOKEN_MAX)
     {
       strcpy_P(buf, PSTR("CLOUD_BAD"));
       return;
@@ -105,6 +134,8 @@ void cloudCommand(char *buf)
     memset(cloudToken, 0, sizeof(cloudToken));
     strcpy(cloudUrl, url);
     strcpy(cloudToken, token);
+    // переключили облако на https после загрузки - резервируем стек TLS сразу, пока память не раздроблена
+    if (https && !cloudTlsRef) { stack_thunk_add_ref(); cloudTlsRef = true; }
     cloudSave(true);
     cloudLastPoll = 0;
     strcpy_P(buf, PSTR("CLOUD_OK"));
@@ -223,6 +254,60 @@ static void cloudReceive()
   else if (!cloudClient->connected() && cloudClient->available() <= 0) cloudFail(-5);   // сервер закрыл соединение
 }
 
+// HMAC-SHA256 от тела запроса с ключом-токеном: 64 hex-символа в нижнем регистре и '\0' (в out - 65 байт).
+// Считается на примитивах BearSSL (SHA-256), стек TLS для этого не нужен.
+static void cloudSign(const char *key, const char *msg, char *out)
+{
+  static const char hex_P[] PROGMEM = "0123456789abcdef";
+  uint8_t pad[64], inner[32], mac[32], keyHash[32];
+  br_sha256_context ctx;
+  const uint8_t *k = (const uint8_t *)key;
+  size_t keyLen = strlen(key);
+  if (keyLen > sizeof(pad))                                  // ключ длиннее блока - сначала хешируем его
+  {
+    br_sha256_init(&ctx);
+    br_sha256_update(&ctx, key, keyLen);
+    br_sha256_out(&ctx, keyHash);
+    k = keyHash;
+    keyLen = sizeof(keyHash);
+  }
+  for (uint8_t i = 0; i < sizeof(pad); i++) pad[i] = (i < keyLen ? k[i] : 0) ^ 0x36;
+  br_sha256_init(&ctx);
+  br_sha256_update(&ctx, pad, sizeof(pad));
+  br_sha256_update(&ctx, msg, strlen(msg));
+  br_sha256_out(&ctx, inner);
+  for (uint8_t i = 0; i < sizeof(pad); i++) pad[i] = (i < keyLen ? k[i] : 0) ^ 0x5c;
+  br_sha256_init(&ctx);
+  br_sha256_update(&ctx, pad, sizeof(pad));
+  br_sha256_update(&ctx, inner, sizeof(inner));
+  br_sha256_out(&ctx, mac);
+  for (uint8_t i = 0; i < sizeof(mac); i++)
+  {
+    out[i * 2] = (char)pgm_read_byte(&hex_P[mac[i] >> 4]);
+    out[i * 2 + 1] = (char)pgm_read_byte(&hex_P[mac[i] & 0x0F]);
+  }
+  out[sizeof(mac) * 2] = '\0';
+}
+
+// Соединение без TLS: порт 80. Для известного адреса Worker идём сразу на anycast-адреса Cloudflare
+// (DNS провайдера может не отвечать), перебирая их по кругу; остальные адреса - обычным подключением по имени.
+static bool cloudConnectPlain(const char *hostName)
+{
+  if (strcmp_P(hostName, PSTR(CLOUD_WORKER_HOST)) != 0) return cloudPlain->connect(hostName, 80);
+  for (uint8_t i = 0; i < CLOUD_ANYCAST_COUNT; i++)
+  {
+    uint8_t idx = (uint8_t)((cloudAnycastIdx + i) % CLOUD_ANYCAST_COUNT);
+    IPAddress ip(cloudAnycast[idx][0], cloudAnycast[idx][1], cloudAnycast[idx][2], cloudAnycast[idx][3]);
+    if (cloudPlain->connect(ip, 80))
+    {
+      cloudAnycastIdx = (uint8_t)((idx + 1U) % CLOUD_ANYCAST_COUNT);   // следующую попытку начинаем со следующего адреса
+      return true;
+    }
+    cloudPlain->stop();
+  }
+  return false;
+}
+
 void cloudTick()
 {
   if (!cloudUrl[0] || espMode != 1U || WiFi.status() != WL_CONNECTED)
@@ -241,8 +326,9 @@ void cloudTick()
   if (cloudLastPoll != 0 && millis() - cloudLastPoll < interval) return;
   cloudLastPoll = millis() | 1U;
 
-  // https://хост[/путь]
-  const char *host = cloudUrl + 8;
+  // https://хост[/путь] или http://хост[/путь]
+  bool https = strncmp_P(cloudUrl, PSTR("https://"), 8) == 0;
+  const char *host = cloudUrl + (https ? 8 : 7);
   const char *slash = strchr(host, '/');
   char hostName[CLOUD_URL_MAX];
   size_t hostLen = slash ? (size_t)(slash - host) : strlen(host);
@@ -253,25 +339,49 @@ void cloudTick()
   if (cloudClient && !cloudClient->connected()) cloudDrop();
   if (!cloudClient)
   {
-    cloudClient = new CloudTlsClient();
-    cloudClient->setInsecure();                             // сертификат не проверяется: команды защищены токеном, но не от подмены сервера в сети
-    // приёмный буфер должен вместить самую большую TLS-запись сервера (у Cloudflare это сертификат, ~3,5 КБ);
-    // 16 КБ оставляли лампе 2-4 КБ памяти: сеть переставала принимать пакеты, рукопожатие висело 15 с, лампа падала
-    cloudClient->setBufferSizes(5120, 512);
-    if (!cloudClient->connect(hostName, 443))
+    if (https)
     {
-      cloudFail(-1);                                        // как HTTPC_ERROR_CONNECTION_FAILED
-      return;
+      cloudTls = new CloudTlsClient();
+      if (!cloudTls) { cloudFail(-1); return; }
+      cloudTls->setInsecure();                              // сертификат не проверяется: команды защищены токеном, но не от подмены сервера в сети
+      // приёмный буфер должен вместить самую большую TLS-запись сервера (у Cloudflare это сертификат, ~3,5 КБ);
+      // 16 КБ оставляли лампе 2-4 КБ памяти: сеть переставала принимать пакеты, рукопожатие висело 15 с, лампа падала
+      cloudTls->setBufferSizes(5120, 512);
+      if (!cloudTls->connect(hostName, 443))
+      {
+        cloudFail(-1);                                      // как HTTPC_ERROR_CONNECTION_FAILED
+        return;
+      }
+      cloudClient = cloudTls;
+    }
+    else
+    {
+      cloudPlain = new WiFiClient();
+      if (!cloudPlain) { cloudFail(-1); return; }
+      cloudPlain->setNoDelay(true);                         // запрос должен уйти сразу, без склейки пакетов
+      if (!cloudConnectPlain(hostName))
+      {
+        cloudFail(-1);                                      // как HTTPC_ERROR_CONNECTION_FAILED
+        return;
+      }
+      cloudClient = cloudPlain;
     }
   }
 
   char state[MAX_UDP_BUFFER_SIZE];
   sendCurrent(state);
-  char request[200 + CLOUD_URL_MAX + CLOUD_TOKEN_MAX + MAX_UDP_BUFFER_SIZE];
-  int len = snprintf_P(request, sizeof(request),
-    PSTR("POST %s/lamp/poll HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\nContent-Length: %u\r\n\r\n%s"),
-    path, hostName, cloudToken, (unsigned)strlen(state), state);
-  // одной записью: запрос уходит одной TLS-записью
+  // по http токен не передаётся: облако проверяет подпись тела (X-Lamp-Signature) и знает токен только как ключ
+  char sign[65] = "";
+  if (!https) cloudSign(cloudToken, state, sign);
+  char request[320 + CLOUD_URL_MAX + CLOUD_TOKEN_MAX + MAX_UDP_BUFFER_SIZE];
+  int len = https ?
+    snprintf_P(request, sizeof(request),
+      PSTR("POST %s/lamp/poll HTTP/1.1\r\nHost: %s\r\nAuthorization: Bearer %s\r\nContent-Length: %u\r\n\r\n%s"),
+      path, hostName, cloudToken, (unsigned)strlen(state), state) :
+    snprintf_P(request, sizeof(request),
+      PSTR("POST %s/lamp/poll HTTP/1.1\r\nHost: %s\r\nX-Lamp-Signature: %s\r\nContent-Length: %u\r\n\r\n%s"),
+      path, hostName, sign, (unsigned)strlen(state), state);
+  // одной записью: запрос уходит одной TLS-записью (по http - одним TCP-пакетом)
   if (len <= 0 || len >= (int)sizeof(request) || cloudClient->write((const uint8_t *)request, len) != (size_t)len)
   {
     cloudFail(-3);                                          // как HTTPC_ERROR_SEND_PAYLOAD_FAILED
