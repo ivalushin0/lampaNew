@@ -85,3 +85,14 @@ jobs:
 
             ${{ github.event.head_commit.message }}
           files: app/build/apk/*.apk
+      # вне main публикуем черновой релиз с APK: квота артефактов переполнена, а APK нужен для проверки
+      - name: Релиз для проверки (не main)
+        if: github.ref != 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-v${{ github.run_number }}-http-test
+          prerelease: true
+          name: Лампа 1.0.${{ github.run_number }} (проверка http-облака)
+          body: |
+            Черновой релиз для проверки http-облака. Почти всем современным телефонам подходит **lamp-arm64-v8a.apk**.
+          files: app/build/apk/*.apk
