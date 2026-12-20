@@ -148,7 +148,11 @@ class _GoogleHomeScreenState extends State<GoogleHomeScreen> {
                         TextField(
                           controller: _url,
                           keyboardType: TextInputType.url,
-                          decoration: const InputDecoration(labelText: 'Адрес Worker', hintText: 'https://lamp-cloud.имя.workers.dev'),
+                          decoration: const InputDecoration(
+                            labelText: 'Адрес Worker',
+                            hintText: 'https://lamp-cloud.имя.workers.dev',
+                            helperText: 'Можно http:// или https://',
+                          ),
                         ),
                         const SizedBox(height: 12),
                         TextField(

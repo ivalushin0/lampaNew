@@ -601,7 +601,9 @@ class LampClient extends ChangeNotifier {
   /// Сохранить адрес облака и токен лампы. Возвращает текст ошибки или null.
   Future<String?> setCloud(String url, String token) async {
     final u = url.trim().replaceAll(RegExp(r'/+$'), '');
-    if (!u.startsWith('https://')) return 'Адрес должен начинаться с https://';
+    if (!u.startsWith('https://') && !u.startsWith('http://')) {
+      return 'Адрес должен начинаться с http:// или https://';
+    }
     if (token.length < 8 || token.contains(' ')) return 'Токен - не короче 8 символов, без пробелов';
     final r = await _transport?.request(Cmd.cloudSet(u, token), expect: 'CLOUD');
     if (r == 'CLOUD_OK') return null;

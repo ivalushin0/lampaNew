@@ -128,7 +128,7 @@ class DemoTransport implements LampTransport {
     if (c.startsWith('RND_')) return _curr();
     if (c.startsWith('CLOUD_SET ')) {
       final p = c.split(' ');
-      if (p.length < 3 || !p[1].startsWith('https://')) return 'CLOUD_BAD';
+      if (p.length < 3 || !(p[1].startsWith('https://') || p[1].startsWith('http://'))) return 'CLOUD_BAD';
       cloudUrl = p[1];
       return 'CLOUD_OK';
     }
