@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Прошивка лампы</title>
-<meta name="description" content="Прошивка Wi-Fi лампы по USB прямо из браузера">
+<meta name="description" content="Прошивка Wi-Fi лампы на ESP8266 по USB прямо из браузера: 87 эффектов, Google Home, пароль, обновление из приложения">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap">
@@ -114,31 +114,46 @@
     </div>
 
     <div style="display:grid; gap:20px; min-width:0">
-      <p class="lead">Подключите плату лампы к компьютеру кабелем и нажмите кнопку. Ничего скачивать и устанавливать не нужно, кроме драйвера USB, если Windows не видит плату.</p>
+      <p class="lead">Подключите плату лампы к компьютеру кабелем и нажмите кнопку. Ничего скачивать и устанавливать не нужно, кроме драйвера USB, если Windows не видит плату. Первый раз прошивают по USB, дальше обновляют из приложения по Wi-Fi.</p>
       <ol class="steps">
         <li><div><b>Подключите плату</b><span>NodeMCU или Wemos D1 mini, кабелем с передачей данных (не только зарядным).</span></div></li>
         <li><div><b>Нажмите «Прошить по USB»</b><span>Выберите порт: обычно он называется <code>CH340</code> или <code>CP210x</code>.</span></div></li>
-        <li><div><b>Сохранить Wi-Fi или стереть всё</b><span>Без стирания лампа запомнит сеть Wi-Fi. Со стиранием сбросятся сеть, пароль лампы и будильники.</span></div></li>
+        <li><div><b>Стереть память или сохранить настройки</b><span>В первый раз выберите стирание: так в лампе не останется чужих настроек. Сотрутся Wi-Fi, пароль лампы, будильники и облако — их настроите заново. При обычном обновлении своей прошивки стирать не нужно: настройки сохранятся.</span></div></li>
         <li><div><b>Дождитесь окончания</b><span>Около минуты. Не отключайте кабель, пока не появится «Installation complete».</span></div></li>
-        <li><div><b>Настройте сеть, если нужно</b><span>Если лампа не знает ваш Wi-Fi, она создаст сеть <code>LedLamp 1</code> (пароль <code>31415926</code>). Подключитесь к ней и откройте <code>192.168.4.1</code>.</span></div></li>
+        <li><div><b>Настройте Wi-Fi</b><span>Лампа без известной сети мигает жёлтым и создаёт сеть <code>LedLamp 1</code> (пароль <code>31415926</code>). Проще всего — мастер «Новая лампа» в приложении для Android. Запасной вариант: подключиться к этой сети и открыть <code>192.168.4.1</code>.</span></div></li>
       </ol>
     </div>
   </div>
 
   <div class="grid2">
     <section class="card">
-      <h2>Что нового в этой прошивке</h2>
+      <h2>Что умеет эта прошивка</h2>
       <ul>
+        <li>87 эффектов и режимов, включая шесть мягких для круглого плафона: Дыхание, Свеча, Закат, Мягкий салют, Галактика, Медузы.</li>
+        <li>Голосовое управление через Google Home: «Окей, Google, включи на лампе свечу».</li>
         <li>Пароль на управление: задаётся в приложении, первое подключение без пароля.</li>
-        <li>Шесть мягких эффектов для круглого плафона: Дыхание, Свеча, Закат, Мягкий салют, Галактика, Медузы.</li>
+        <li>Плавное включение и выключение за полсекунды.</li>
+        <li>Поворот картинки вокруг цилиндра — если лента приклеена не с того края.</li>
         <li>Сброс забытого пароля кнопкой: 3 нажатия и удержание 5 секунд.</li>
       </ul>
     </section>
     <section class="card warn">
       <h2>Перед прошивкой</h2>
       <ul>
-        <li>Настройки эффектов (яркость, скорость, масштаб) после обновления вернутся к заводским: в прошивке появились новые эффекты.</li>
         <li>Матрица 16×16, лента на пине D4, кнопка на D2, как в исходной прошивке gunner47. Другая схема требует своей сборки.</li>
+        <li>Ленту питайте от блока 5 В на 2–3 А, не от платы и не от USB. Общий минус у платы и ленты обязателен.</li>
+        <li>При обычном обновлении своей прошивки Wi-Fi, пароль, облако и будильники сохраняются — стирать память не нужно.</li>
+        <li>Если обновление сорвётся, лампа останется на старой прошивке: её можно прошить ещё раз.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>Дальше — без компьютера</h2>
+      <ul>
+        <li>Обновление прошивки по Wi-Fi: в приложении «Ещё → Прошивка лампы». Занимает около минуты, настройки сохраняются.</li>
+        <li>Приложение для Android: <a href="https://github.com/ivalushin0/lampaNew/releases" target="_blank" rel="noopener">Releases</a>, файл <code>lamp-arm64-v8a.apk</code>.</li>
+        <li>Ключ подписи приложения сменился: версию 1.0.59 и старше нужно один раз удалить и поставить свежий APK вручную.</li>
+        <li>Голосовое управление: <a href="https://github.com/ivalushin0/lampaNew/blob/main/docs/GOOGLE_HOME.md" target="_blank" rel="noopener">инструкция по Google Home</a>.</li>
+        <li>Все способы прошивки: <a href="https://github.com/ivalushin0/lampaNew/blob/main/docs/FIRMWARE.md" target="_blank" rel="noopener">docs/FIRMWARE.md</a>.</li>
       </ul>
     </section>
     <section class="card">
@@ -154,11 +169,22 @@
       <ul>
         <li>Chrome, Edge или Opera на Windows, macOS или Linux.</li>
         <li>Не работает в Safari, Firefox и в браузерах на телефоне.</li>
+        <li>Нужен кабель с передачей данных и, если Windows не видит плату, драйвер USB.</li>
+      </ul>
+    </section>
+    <section class="card">
+      <h2>Если что-то пошло не так</h2>
+      <ul>
+        <li>Запись обрывается: другой кабель и разъём, без USB-хаба; повторите со стиранием.</li>
+        <li>Лампа не светится: проверьте питание ленты 5 В, общий минус и провод данных на D4.</li>
+        <li>Лампа мигает жёлтым: она ждёт настройки Wi-Fi — мастер в приложении или <code>192.168.4.1</code>.</li>
+        <li>Забыли пароль лампы: 3 нажатия и удержание 5 секунд. Полный сброс: 4 нажатия и удержание 10 секунд.</li>
+        <li>Один светодиод внизу мигает белым при включении: это пин D4 дёргается при загрузке, не поломка.</li>
       </ul>
     </section>
   </div>
 
-  <footer>Прошивка на основе gunner47 / SottNick GyverLamp. Страница прошивки использует ESP Web Tools.</footer>
+  <footer>Прошивка на основе gunner47 / SottNick GyverLamp. Страница прошивки использует ESP Web Tools. Документация: <a href="https://github.com/ivalushin0/lampaNew#readme" target="_blank" rel="noopener">README</a>, <a href="https://github.com/ivalushin0/lampaNew/blob/main/docs/FIRMWARE.md" target="_blank" rel="noopener">прошивка</a>, <a href="https://github.com/ivalushin0/lampaNew/blob/main/docs/GOOGLE_HOME.md" target="_blank" rel="noopener">Google Home</a>, <a href="https://github.com/ivalushin0/lampaNew/blob/main/docs/BUTTON.md" target="_blank" rel="noopener">кнопка лампы</a>.</footer>
 </div>
 </body>
 </html>
