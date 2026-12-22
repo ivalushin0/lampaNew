@@ -24,3 +24,14 @@ void CloudTlsClient::abortNow()
   if (_client) _client->abort();
   BearSSL::WiFiClientSecure::stop(0U);
 }
+
+void CloudPlainClient::abortNow()
+{
+  if (_client) _client->abort();       // RST: pcb уходит из lwIP сразу, без FIN и без повторов отправки
+  WiFiClient::stop(0U);                // pcb уже пуст, поэтому ничего не ждёт - только сбрасывает состояние клиента
+}
+
+int CloudPlainClient::available()
+{
+  return _client ? (int)_client->getSize() : 0;   // без optimistic_yield(100): ждать данные здесь нельзя, лампа рисует
+}
