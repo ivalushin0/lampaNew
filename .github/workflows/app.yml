@@ -58,7 +58,17 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+      - name: Ключ подписи приложения
+        working-directory: .
+        env:
+          LAMP_KEYSTORE_BASE64: ${{ secrets.LAMP_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$LAMP_KEYSTORE_BASE64" ]; then echo "::error::Нет секрета LAMP_KEYSTORE_BASE64"; exit 1; fi
+          echo "$LAMP_KEYSTORE_BASE64" | base64 -d > app/android/app/lamp-release.p12
+          ls -l app/android/app/lamp-release.p12
       - name: Сборка APK под каждый тип процессора
+        env:
+          LAMP_KEYSTORE_PASSWORD: ${{ secrets.LAMP_KEYSTORE_PASSWORD }}
         run: |
           flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }}
           mkdir -p build/apk

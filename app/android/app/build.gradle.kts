@@ -1,8 +1,20 @@
+import org.gradle.api.GradleException
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Постоянный ключ подписи: обновление по воздуху ставится поверх старой версии, только если подпись совпадает.
+// Сам файл ключа и пароль в репозитории не хранятся: файл восстанавливается в CI из секрета,
+// пароль передаётся через переменную окружения LAMP_KEYSTORE_PASSWORD.
+val lampKeystoreFile: String = System.getenv("LAMP_KEYSTORE_FILE") ?: "lamp-release.p12"
+val lampKeystorePassword: String = System.getenv("LAMP_KEYSTORE_PASSWORD")
+    ?: throw GradleException(
+        "Нет переменной окружения LAMP_KEYSTORE_PASSWORD. " +
+            "Укажите пароль ключа подписи перед сборкой (в CI он берётся из секрета LAMP_KEYSTORE_PASSWORD)."
+    )
 
 android {
     namespace = "ru.lampanew.lamp_app"
@@ -30,15 +42,13 @@ android {
         versionName = flutter.versionName
     }
 
-    // Постоянный ключ подписи: обновление по воздуху ставится поверх старой версии, только если подпись совпадает.
-    // Ключ лежит в репозитории, пароль можно переопределить переменной окружения LAMP_KEYSTORE_PASSWORD.
     signingConfigs {
         create("lamp") {
-            storeFile = file("lamp-release.p12")
+            storeFile = file(lampKeystoreFile)
             storeType = "PKCS12"
-            storePassword = System.getenv("LAMP_KEYSTORE_PASSWORD") ?: "lampa-release-2026"
+            storePassword = lampKeystorePassword
             keyAlias = "lamp"
-            keyPassword = System.getenv("LAMP_KEYSTORE_PASSWORD") ?: "lampa-release-2026"
+            keyPassword = lampKeystorePassword
         }
     }
 
