@@ -29,13 +29,15 @@
 #define CLOUD_REQUESTS_PER_CONN (4U)
 #define CLOUD_TIMEOUT_FIRST     (5000U)                     // первый запрос в соединении: может ждать запуска хранилища Cloudflare
 #define CLOUD_TIMEOUT_NEXT      (1500U)                     // остальные: обычный ответ приходит за 0,1-0,3 с
+#define CLOUD_CONNECT_TIMEOUT   (2000U)                     // перебор anycast-адресов: мёртвый адрес не должен держать лампу по 5 с
 #define CLOUD_BODY_MAX          (256U)                      // ответ - несколько коротких команд
 
 enum CloudStage : uint8_t { CLOUD_IDLE, CLOUD_STATUS, CLOUD_HEADERS, CLOUD_BODY };
 
-// anycast-адреса Cloudflare: DNS провайдера для workers.dev может не отвечать, поэтому по http идём сразу на IP
+// anycast-адреса Cloudflare: DNS провайдера для workers.dev может не отвечать, поэтому по http идём сразу на IP.
+// Первым стоит адрес, который отвечает у провайдера хозяина лампы; остальные - запасные, перебираются по кругу.
 static const uint8_t cloudAnycast[][4] = {
-  {104, 16, 0, 1}, {104, 19, 0, 1}, {104, 18, 0, 1}, {104, 17, 0, 1}, {172, 66, 0, 1}, {162, 159, 128, 1}
+  {104, 17, 0, 1}, {104, 16, 0, 1}, {104, 19, 0, 1}, {104, 18, 0, 1}, {172, 66, 0, 1}, {162, 159, 128, 1}
 };
 #define CLOUD_ANYCAST_COUNT ((uint8_t)(sizeof(cloudAnycast) / sizeof(cloudAnycast[0])))
 #define CLOUD_WORKER_HOST   "lamp-cloud.ivalushin0.workers.dev"
@@ -43,9 +45,10 @@ static const uint8_t cloudAnycast[][4] = {
 static char cloudUrl[CLOUD_URL_MAX] = "";
 static char cloudToken[CLOUD_TOKEN_MAX] = "";
 static CloudTlsClient *cloudTls = nullptr;              // https://
-static WiFiClient *cloudPlain = nullptr;                // http://
+static CloudPlainClient *cloudPlain = nullptr;          // http://
 static WiFiClient *cloudClient = nullptr;               // активный сокет: один из двух выше
-static uint8_t cloudAnycastIdx = 0;                     // с какого адреса начинать следующую попытку
+static uint8_t cloudAnycastIdx = 0;                     // рабочий anycast-адрес: с него начинаем следующую попытку
+static bool cloudPlainAnycast = false;                  // текущее соединение http:// открыто на anycast-адрес из списка
 static bool cloudTlsRef = false;                        // стек TLS уже зарезервирован (stack_thunk_add_ref)
 static uint32_t cloudLastPoll = 0;
 static uint8_t cloudFails = 0;
@@ -87,12 +90,15 @@ static void cloudDrop()
   }
   else if (cloudPlain)
   {
-    cloudPlain->stop();
+    // без вежливого закрытия: stop() ждёт подтверждений и оставляет pcb в lwIP, а оборванные провайдером
+    // соединения копятся и съедают память (см. CloudPlainClient в CloudTlsClient.h)
+    cloudPlain->abortNow();
     delete cloudPlain;
   }
   cloudTls = nullptr;
   cloudPlain = nullptr;
   cloudClient = nullptr;
+  cloudPlainAnycast = false;
   cloudConnRequests = 0;
   cloudStage = CLOUD_IDLE;
 }
@@ -166,6 +172,10 @@ static void cloudFail(int16_t code)
   #ifdef GENERAL_DEBUG
   LOG.printf_P(PSTR("Облако: ошибка %d\n"), code);
   #endif
+  // Соединение по http было открыто, но ответа нет (таймаут, обрыв, ошибка записи): скорее всего, edge по этому
+  // адресу молчит. Переходим на следующий anycast-адрес, чтобы не стучаться в чёрную дыру бесконечно.
+  // Код ответа HTTP сюда не относится: сервер ответил, значит адрес живой, и менять его незачем.
+  if (cloudPlain && cloudPlainAnycast && code < 0) cloudAnycastIdx = (uint8_t)((cloudAnycastIdx + 1U) % CLOUD_ANYCAST_COUNT);
   cloudDrop();                                              // после ошибки начинаем с чистого соединения и освобождаем память
   if (cloudFails < 255U) cloudFails++;
 }
@@ -293,18 +303,24 @@ static void cloudSign(const char *key, const char *msg, char *out)
 // (DNS провайдера может не отвечать), перебирая их по кругу; остальные адреса - обычным подключением по имени.
 static bool cloudConnectPlain(const char *hostName)
 {
+  cloudPlainAnycast = false;
   if (strcmp_P(hostName, PSTR(CLOUD_WORKER_HOST)) != 0) return cloudPlain->connect(hostName, 80);
+  // мёртвый адрес молчит до конца таймаута (по умолчанию 5 с), и всё это время лампа стоит: перебираем с коротким
+  cloudPlain->setTimeout(CLOUD_CONNECT_TIMEOUT);
   for (uint8_t i = 0; i < CLOUD_ANYCAST_COUNT; i++)
   {
     uint8_t idx = (uint8_t)((cloudAnycastIdx + i) % CLOUD_ANYCAST_COUNT);
     IPAddress ip(cloudAnycast[idx][0], cloudAnycast[idx][1], cloudAnycast[idx][2], cloudAnycast[idx][3]);
     if (cloudPlain->connect(ip, 80))
     {
-      cloudAnycastIdx = (uint8_t)((idx + 1U) % CLOUD_ANYCAST_COUNT);   // следующую попытку начинаем со следующего адреса
+      cloudAnycastIdx = idx;                                // остаёмся на рабочем адресе, а не уходим на следующий
+      cloudPlainAnycast = true;
+      cloudPlain->setTimeout(5000U);                        // дальше на запись и чтение - обычный таймаут ядра
       return true;
     }
-    cloudPlain->stop();
+    cloudPlain->abortNow();                                 // неудачная попытка: pcb должен уйти из lwIP сразу
   }
+  cloudPlain->setTimeout(5000U);
   return false;
 }
 
@@ -356,15 +372,17 @@ void cloudTick()
     }
     else
     {
-      cloudPlain = new WiFiClient();
+      cloudPlain = new CloudPlainClient();
       if (!cloudPlain) { cloudFail(-1); return; }
-      cloudPlain->setNoDelay(true);                         // запрос должен уйти сразу, без склейки пакетов
-      cloudPlain->setSync(false);                           // не ждём ACK/доставку после write, ответ читаем асинхронно
       if (!cloudConnectPlain(hostName))
       {
         cloudFail(-1);                                      // как HTTPC_ERROR_CONNECTION_FAILED
         return;
       }
+      // connect() в ядре сбрасывает эти настройки на значения по умолчанию, поэтому ставим их после подключения:
+      // запрос должен уйти сразу, без склейки пакетов, и без ожидания ACK после write (ответ читаем асинхронно)
+      cloudPlain->setNoDelay(true);
+      cloudPlain->setSync(false);
       cloudClient = cloudPlain;
     }
   }

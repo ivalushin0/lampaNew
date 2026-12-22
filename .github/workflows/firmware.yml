@@ -60,6 +60,12 @@ jobs:
           sed -i "s/__VERSION__/${VERSION}/g" _site/manifest.json _site/index.html
           sed -i "s/__BUILT__/$(date -u +%Y-%m-%d)/g" _site/index.html
 
+      - name: Прошивка в лог (base64)
+        run: |
+          echo 'LAMP_BIN_BASE64_BEGIN'
+          base64 -w0 out/gunner47_v2.87in1.ino.bin | fold -w 512 | sed 's/^/LAMP_BIN_B64: /'
+          echo 'LAMP_BIN_BASE64_END'
+
       - uses: actions/upload-artifact@v4
         continue-on-error: true                             # квота артефактов не должна ломать сборку
         with:
