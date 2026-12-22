@@ -10,7 +10,7 @@
 // Пока лампа ждёт сеть, эффект не рисуется. Поэтому запрос уходит одной записью без ожидания подтверждения
 // от сервера, а ответ читается по кусочку в следующих проходах loop(), не останавливая анимацию.
 // Останавливает её только новое TLS-рукопожатие (~0,8 с, в основном вычисления ключей).
-// По http:// лампа идёт без TLS (порт 80, сразу на anycast-адрес Cloudflare) и подписывает тело запроса
+// По http:// лампа идёт без TLS (запасной порт 8880, сразу на anycast-адрес Cloudflare) и подписывает тело запроса
 // HMAC-SHA256: токен по сети не передаётся, а рукопожатие и память под BearSSL не нужны вовсе.
 #ifdef USE_CLOUD
 
@@ -31,6 +31,9 @@
 #define CLOUD_TIMEOUT_NEXT      (1500U)                     // остальные: обычный ответ приходит за 0,1-0,3 с
 #define CLOUD_CONNECT_TIMEOUT   (2000U)                     // перебор anycast-адресов: мёртвый адрес не должен держать лампу по 5 с
 #define CLOUD_BODY_MAX          (256U)                      // ответ - несколько коротких команд
+// Порт для http: Cloudflare отдаёт HTTP и на запасных портах (8880, 2052, 2082, 2086, 2095),
+// а провайдер хозяина порой душит или обрывает соединения на 80 - из-за этого лампа получала -11
+#define CLOUD_HTTP_PORT         (8880U)
 
 enum CloudStage : uint8_t { CLOUD_IDLE, CLOUD_STATUS, CLOUD_HEADERS, CLOUD_BODY };
 
@@ -299,8 +302,9 @@ static void cloudSign(const char *key, const char *msg, char *out)
   out[sizeof(mac) * 2] = '\0';
 }
 
-// Соединение без TLS: порт 80. Для известного адреса Worker идём сразу на anycast-адреса Cloudflare
-// (DNS провайдера может не отвечать), перебирая их по кругу; остальные адреса - обычным подключением по имени.
+// Соединение без TLS: обычный порт 80. Для известного адреса Worker идём сразу на anycast-адреса Cloudflare
+// (DNS провайдера может не отвечать), перебирая их по кругу и запасным портом CLOUD_HTTP_PORT (на 80 провайдер душит соединение);
+// остальные адреса - обычным подключением по имени на 80.
 static bool cloudConnectPlain(const char *hostName)
 {
   cloudPlainAnycast = false;
@@ -311,7 +315,7 @@ static bool cloudConnectPlain(const char *hostName)
   {
     uint8_t idx = (uint8_t)((cloudAnycastIdx + i) % CLOUD_ANYCAST_COUNT);
     IPAddress ip(cloudAnycast[idx][0], cloudAnycast[idx][1], cloudAnycast[idx][2], cloudAnycast[idx][3]);
-    if (cloudPlain->connect(ip, 80))
+    if (cloudPlain->connect(ip, CLOUD_HTTP_PORT))
     {
       cloudAnycastIdx = idx;                                // остаёмся на рабочем адресе, а не уходим на следующий
       cloudPlainAnycast = true;
